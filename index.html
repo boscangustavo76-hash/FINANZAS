@@ -1,0 +1,3067 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Claridad • App de Finanzas Personales (USD / Bs. BCV)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            stone: {
+              50: '#fafaf9',
+              100: '#f5f5f4',
+              200: '#e7e5e4',
+              800: '#292524',
+              900: '#1c1917',
+              950: '#0c0a09',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Ajustes nativos de app móvil y desplazamiento suave */
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .safe-bottom {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+    }
+
+    /* Ocultar scrollbars en chips horizontales manteniendo el scroll táctil */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .sheet-enter {
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-stone-100/80 dark:bg-stone-950 text-stone-800 dark:text-stone-100 antialiased transition-colors duration-200 selection:bg-emerald-500/20 selection:text-emerald-700 min-h-screen flex flex-col">
+
+  <!-- Contenedor de Notificaciones (Toast) -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- ==================== BARRA SUPERIOR COMPACTA ESTILO APP ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-stone-900/90 backdrop-blur-lg border-b border-stone-200/80 dark:border-stone-800 safe-top">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6 h-15 py-2 flex items-center justify-between gap-2">
+
+      <!-- Marca -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="wallet" class="w-4.5 h-4.5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="font-display font-extrabold text-base sm:text-lg tracking-tight leading-none text-stone-900 dark:text-white truncate">Claridad</h1>
+          <p class="text-[10px] text-stone-500 dark:text-stone-400 font-semibold mt-0.5 truncate">App Finanzas • VE</p>
+        </div>
+      </div>
+
+      <!-- Widget Tasa BCV -->
+      <div class="flex items-center gap-1 bg-stone-100/90 dark:bg-stone-800/90 border border-stone-200/80 dark:border-stone-700/80 rounded-2xl px-2.5 py-1.5">
+        <span class="relative flex h-2 w-2 shrink-0">
+          <span id="bcv-pulse" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        </span>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hidden sm:inline">BCV</span>
+
+        <button type="button" onclick="openBcvModal()" title="Editar tasa manualmente" class="font-display font-extrabold text-xs sm:text-sm text-stone-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors flex items-center gap-1 px-0.5">
+          <span id="header-bcv-rate">54.25</span>
+          <span class="text-[10px] font-semibold text-stone-400">Bs</span>
+          <i data-lucide="pencil" class="w-2.5 h-2.5 text-stone-400"></i>
+        </button>
+
+        <button type="button" id="btn-sync-bcv" onclick="fetchBcvRate(true)" title="Actualizar tasa BCV desde API" class="p-1 rounded-xl text-stone-500 hover:text-emerald-600 hover:bg-white dark:hover:bg-stone-700 transition-all">
+          <i data-lucide="refresh-cw" id="icon-sync-bcv" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Acciones Rápidas: Calculadora y Tema -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="toggleCalculator()" title="Calculadora y Conversor BCV" class="flex items-center gap-1 bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 px-2.5 py-2 rounded-2xl text-xs font-bold shadow-xs transition-all active:scale-95">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Calc</span>
+        </button>
+
+        <button type="button" onclick="toggleTheme()" title="Cambiar tema claro/oscuro" class="p-2 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200/80 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-200/70 dark:hover:bg-stone-700 transition-colors active:scale-95">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ==================== ÁREA PRINCIPAL DESPLAZABLE DE LA APP ==================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 pt-4 pb-28 space-y-6">
+
+    <!-- ==================== TAB 1: INICIO / BANCOS ==================== -->
+    <div id="tab-panel-banks" class="app-tab-panel space-y-5">
+
+      <!-- Tarjeta Principal de Patrimonio Bancario + Acciones -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-44 h-44 bg-emerald-500/10 dark:bg-emerald-500/15 rounded-full blur-2xl pointer-events-none"></div>
+
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="p-1.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900">
+              <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+            </span>
+            <span class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Patrimonio en Bancos</span>
+          </div>
+          <span id="bcv-last-update" class="text-[11px] font-medium text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-2.5 py-0.5 rounded-full">Hoy</span>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span id="total-balance-usd" class="text-3xl sm:text-4xl font-display font-extrabold tracking-tight text-stone-900 dark:text-white">$0.00</span>
+            <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60 px-2 py-0.5 rounded-lg">Equiv. USD</span>
+          </div>
+          <p id="total-balance-ves" class="text-base sm:text-lg font-semibold text-stone-500 dark:text-stone-400">Bs. 0,00</p>
+        </div>
+
+        <!-- Ingresos vs Egresos Bancarios -->
+        <div class="grid grid-cols-2 gap-3 my-5 pt-4 border-t border-stone-100 dark:border-stone-800">
+          <div class="bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl p-3.5 border border-emerald-100/80 dark:border-emerald-900/40">
+            <div class="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 text-xs font-bold mb-1">
+              <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
+              <span>Ingresos Banco</span>
+            </div>
+            <p id="summary-income-usd" class="font-display font-extrabold text-base sm:text-lg text-stone-900 dark:text-white">$0.00</p>
+            <p id="summary-income-ves" class="text-[11px] text-stone-500 dark:text-stone-400">Bs. 0,00</p>
+          </div>
+
+          <div class="bg-rose-50/70 dark:bg-rose-950/30 rounded-2xl p-3.5 border border-rose-100/80 dark:border-rose-900/40">
+            <div class="flex items-center gap-1.5 text-rose-700 dark:text-rose-400 text-xs font-bold mb-1">
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              <span>Egresos Banco</span>
+            </div>
+            <p id="summary-expense-usd" class="font-display font-extrabold text-base sm:text-lg text-stone-900 dark:text-white">$0.00</p>
+            <p id="summary-expense-ves" class="text-[11px] text-stone-500 dark:text-stone-400">Bs. 0,00</p>
+            <p id="summary-fees-note" class="text-[10px] font-semibold text-rose-600/90 dark:text-rose-400/90 mt-1">Comisiones bancarias: Bs. 0,00</p>
+          </div>
+        </div>
+
+        <!-- Botones Principales de Acción Bancaria -->
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" onclick="openTransactionModal('income')" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3.5 px-4 rounded-2xl shadow-sm transition-all active:scale-[0.98]">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Ingreso Banco</span>
+          </button>
+          <button type="button" onclick="openTransactionModal('expense')" class="flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 font-bold text-sm py-3.5 px-4 rounded-2xl shadow-sm transition-all active:scale-[0.98]">
+            <i data-lucide="minus-circle" class="w-4 h-4"></i>
+            <span>Egreso Banco</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Tarjetas Rápidas de Otros Módulos (Acceso directo desde Inicio) -->
+      <section class="grid grid-cols-2 gap-3">
+        <button type="button" onclick="switchAppTab('usd')" class="bg-gradient-to-br from-emerald-950 to-teal-900 text-white rounded-3xl p-4 text-left border border-emerald-800/60 shadow-sm active:scale-[0.98] transition-all">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Apartado USD</span>
+            <i data-lucide="banknote" class="w-4 h-4 text-emerald-300"></i>
+          </div>
+          <p id="home-quick-usd" class="font-display font-extrabold text-xl text-white">$0.00</p>
+          <p class="text-[11px] text-emerald-200/75 mt-0.5 flex items-center gap-1">
+            <span>Independiente</span>
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+          </p>
+        </button>
+
+        <button type="button" onclick="switchAppTab('cards')" class="bg-white dark:bg-stone-900 rounded-3xl p-4 text-left border border-teal-200/80 dark:border-teal-900/60 shadow-sm active:scale-[0.98] transition-all">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">Deuda Tarjetas</span>
+            <i data-lucide="credit-card" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
+          </div>
+          <p id="home-quick-cc-debt" class="font-display font-extrabold text-xl text-rose-600 dark:text-rose-400">$0.00</p>
+          <p id="home-quick-cc-avail" class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">Disp: $0.00</p>
+        </button>
+      </section>
+
+      <!-- Regla 50 / 30 / 20 Bancaria -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl p-5 sm:p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="p-1.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </span>
+              <h2 class="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white">Claridad Bancaria 50 / 30 / 20</h2>
+            </div>
+            <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">Sobre ingresos bancarios: <span id="rule-base-income" class="font-bold text-stone-700 dark:text-stone-200">$0.00</span></p>
+          </div>
+
+          <span id="financial-health-badge" class="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+            Balance equilibrado
+          </span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- 50% Necesidades -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0"></span>
+                <span class="font-semibold text-stone-800 dark:text-stone-200 truncate">50% Necesidades</span>
+              </div>
+              <div class="text-right shrink-0">
+                <span id="needs-spent" class="font-bold text-stone-900 dark:text-white">$0.00</span>
+                <span class="text-xs text-stone-400"> / <span id="needs-target">$0.00</span></span>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="needs-bar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-stone-500 dark:text-stone-400 gap-2">
+              <span id="needs-status" class="truncate">Disponible: $0.00 (Bs. 0,00)</span>
+              <span id="needs-percent" class="font-semibold shrink-0">0% usado</span>
+            </div>
+          </div>
+
+          <!-- 30% Deseos -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                <span class="font-semibold text-stone-800 dark:text-stone-200 truncate">30% Deseos</span>
+              </div>
+              <div class="text-right shrink-0">
+                <span id="wants-spent" class="font-bold text-stone-900 dark:text-white">$0.00</span>
+                <span class="text-xs text-stone-400"> / <span id="wants-target">$0.00</span></span>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="wants-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-stone-500 dark:text-stone-400 gap-2">
+              <span id="wants-status" class="truncate">Disponible: $0.00 (Bs. 0,00)</span>
+              <span id="wants-percent" class="font-semibold shrink-0">0% usado</span>
+            </div>
+          </div>
+
+          <!-- 20% Ahorro -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="font-semibold text-stone-800 dark:text-stone-200 truncate">20% Ahorro / Fondo</span>
+              </div>
+              <div class="text-right shrink-0">
+                <span id="savings-spent" class="font-bold text-stone-900 dark:text-white">$0.00</span>
+                <span class="text-xs text-stone-400"> / <span id="savings-target">$0.00</span></span>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="savings-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-stone-500 dark:text-stone-400 gap-2">
+              <span id="savings-status" class="truncate">Falta para meta: $0.00 (Bs. 0,00)</span>
+              <span id="savings-percent" class="font-semibold shrink-0">0% cumplido</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-start gap-2 text-xs text-stone-600 dark:text-stone-400">
+          <i data-lucide="heart-handshake" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+          <p id="warm-advice-text">Registra tus ingresos bancarios para visualizar automáticamente cuánto destinar con tranquilidad a tus gastos fijos, gustos y ahorro.</p>
+        </div>
+      </section>
+
+      <!-- Mis Bancos y Cuentas -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display font-bold text-base text-stone-900 dark:text-white">Mis Bancos y Cuentas</h3>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Saldos actualizados con conversión BCV</p>
+          </div>
+          <button type="button" onclick="openAccountModal()" class="flex items-center gap-1.5 text-xs font-bold bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-800 px-3.5 py-2.5 rounded-2xl shadow-2xs transition-all active:scale-95">
+            <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Nueva Cuenta</span>
+          </button>
+        </div>
+
+        <div id="accounts-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </section>
+
+      <!-- Historial de Movimientos Bancarios -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-stone-100 dark:border-stone-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-display font-bold text-base text-stone-900 dark:text-white">Movimientos Bancarios</h3>
+              <p class="text-xs text-stone-500 dark:text-stone-400">Ingresos, egresos y comisiones por cuenta</p>
+            </div>
+          </div>
+
+          <!-- Barra de Filtros Móvil -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="filter-search" oninput="renderTransactions()" placeholder="Buscar nota o categoría..." class="w-full pl-8 pr-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+
+            <select id="filter-account" onchange="renderTransactions()" class="text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+              <option value="all">Todos los bancos</option>
+            </select>
+
+            <select id="filter-type" onchange="renderTransactions()" class="text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+              <option value="all">Todos (Ingresos/Egresos)</option>
+              <option value="income">Solo Ingresos</option>
+              <option value="expense">Solo Egresos</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Lista tipo App en Móvil + Tabla en Escritorio -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="hidden md:table-header-group">
+              <tr class="border-b border-stone-100 dark:border-stone-800 text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 bg-stone-50/50 dark:bg-stone-900/50">
+                <th class="py-3 px-5">Fecha</th>
+                <th class="py-3 px-4">Descripción / Categoría</th>
+                <th class="py-3 px-4">Banco / Cuenta</th>
+                <th class="py-3 px-4">Bloque 50/30/20</th>
+                <th class="py-3 px-4 text-right">Monto Original</th>
+                <th class="py-3 px-4 text-right">Equivalente</th>
+                <th class="py-3 px-5 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="transactions-list" class="divide-y divide-stone-100 dark:divide-stone-800 text-sm block md:table-row-group"></tbody>
+          </table>
+        </div>
+
+        <div id="empty-transactions" class="hidden py-10 px-6 text-center">
+          <div class="w-11 h-11 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-400 flex items-center justify-center mx-auto mb-2.5">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm font-semibold text-stone-700 dark:text-stone-300">No hay movimientos bancarios</p>
+          <p class="text-xs text-stone-400 mt-1">Registra un movimiento o ajusta los filtros.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 2: APARTADO USD (INDEPENDIENTE) ==================== -->
+    <div id="tab-panel-usd" class="app-tab-panel hidden space-y-5">
+
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="p-2 rounded-2xl bg-emerald-600 text-white shadow-xs">
+            <i data-lucide="banknote" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="font-display font-bold text-lg text-stone-900 dark:text-white leading-tight">Apartado en Dólares (USD)</h2>
+            <p class="text-xs text-stone-500 dark:text-stone-400">100% separado de bancos y tarjetas de crédito</p>
+          </div>
+        </div>
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800">
+          Independiente
+        </span>
+      </div>
+
+      <!-- Tarjeta Saldo Apartado USD -->
+      <section class="bg-gradient-to-br from-emerald-950 via-teal-950 to-stone-900 text-white rounded-3xl p-5 sm:p-6 border border-emerald-800/60 shadow-md relative overflow-hidden">
+        <div class="absolute -right-12 -bottom-12 w-48 h-48 bg-emerald-400/10 rounded-full blur-2xl pointer-events-none"></div>
+
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-300/80">Saldo Disponible en Apartado USD</span>
+          <span class="text-[11px] font-semibold text-emerald-200 bg-emerald-900/70 border border-emerald-700/60 px-2.5 py-0.5 rounded-full">Caja Divisas</span>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex items-baseline gap-2">
+            <span id="usd-vault-balance" class="text-3xl sm:text-4xl font-display font-extrabold tracking-tight text-white">$0.00</span>
+            <span class="text-xs font-bold text-emerald-950 bg-emerald-400 px-2 py-0.5 rounded-lg">USD</span>
+          </div>
+          <p id="usd-vault-ves-ref" class="text-sm font-medium text-emerald-200/75">Ref. BCV: Bs. 0,00</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 my-5 pt-4 border-t border-emerald-800/60">
+          <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+            <div class="flex items-center gap-1.5 text-emerald-300 text-xs font-bold mb-1">
+              <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
+              <span>Ingresos USD</span>
+            </div>
+            <p id="usd-vault-total-in" class="font-display font-extrabold text-lg text-white">$0.00</p>
+            <p id="usd-vault-in-count" class="text-[11px] text-emerald-200/60">0 ingresos</p>
+          </div>
+
+          <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+            <div class="flex items-center gap-1.5 text-rose-300 text-xs font-bold mb-1">
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              <span>Egresos USD</span>
+            </div>
+            <p id="usd-vault-total-out" class="font-display font-extrabold text-lg text-white">$0.00</p>
+            <p id="usd-vault-out-count" class="text-[11px] text-emerald-200/60">0 egresos</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 relative z-10">
+          <button type="button" onclick="openUsdModal('income')" class="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold text-sm py-3.5 px-4 rounded-2xl shadow-sm transition-all active:scale-[0.98]">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Ingreso USD</span>
+          </button>
+          <button type="button" onclick="openUsdModal('expense')" class="flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-sm py-3.5 px-4 rounded-2xl shadow-sm transition-all active:scale-[0.98]">
+            <i data-lucide="minus-circle" class="w-4 h-4"></i>
+            <span>Egreso USD</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Historial Apartado USD -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl border border-emerald-200/80 dark:border-emerald-900/50 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-stone-100 dark:border-stone-800 space-y-3">
+          <div>
+            <h3 class="font-display font-bold text-base text-stone-900 dark:text-white">Movimientos del Apartado USD</h3>
+            <p class="text-xs text-stone-500 dark:text-stone-400">No suma ni resta en tus cuentas bancarias</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="usd-filter-search" oninput="renderUsdVault()" placeholder="Buscar..." class="w-full pl-8 pr-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <select id="usd-filter-type" onchange="renderUsdVault()" class="text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+              <option value="all">Todos</option>
+              <option value="income">Ingresos (+)</option>
+              <option value="expense">Egresos (-)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="hidden md:table-header-group sticky top-0 z-10 bg-stone-50 dark:bg-stone-900 border-b border-stone-100 dark:border-stone-800">
+              <tr class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                <th class="py-3 px-5">Fecha</th>
+                <th class="py-3 px-4">Concepto / Categoría</th>
+                <th class="py-3 px-4">Método / Origen</th>
+                <th class="py-3 px-4 text-right">Monto USD</th>
+                <th class="py-3 px-5 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="usd-transactions-list" class="divide-y divide-stone-100 dark:divide-stone-800 text-sm block md:table-row-group"></tbody>
+          </table>
+        </div>
+
+        <div id="empty-usd-transactions" class="hidden py-10 px-6 text-center">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center mx-auto mb-2.5">
+            <i data-lucide="dollar-sign" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm font-semibold text-stone-700 dark:text-stone-300">Sin movimientos en el apartado USD</p>
+          <p class="text-xs text-stone-400 mt-1">Registra entradas o salidas en dólares de forma aislada.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: TARJETAS DE CRÉDITO ==================== -->
+    <div id="tab-panel-cards" class="app-tab-panel hidden space-y-5">
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="p-2 rounded-2xl bg-teal-700 text-white shadow-xs">
+            <i data-lucide="credit-card" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="font-display font-bold text-lg text-stone-900 dark:text-white leading-tight">Tarjetas de Crédito</h2>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Límites, deuda utilizada, cortes y consumos</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openCreditCardModal()" class="flex items-center gap-1 text-xs font-bold bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-800 px-3 py-2.5 rounded-2xl shadow-2xs active:scale-95">
+            <i data-lucide="plus" class="w-3.5 h-3.5 text-teal-600"></i>
+            <span>Tarjeta</span>
+          </button>
+          <button type="button" onclick="openCcTxModal('charge')" class="flex items-center gap-1 text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2.5 rounded-2xl shadow-xs active:scale-95">
+            <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+            <span>Consumo / Abono</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Métricas Consolidadas de Tarjetas -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/80 dark:border-stone-800 shadow-2xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Límite Total</span>
+          <p id="cc-summary-limit-usd" class="font-display font-extrabold text-lg sm:text-xl text-stone-900 dark:text-white mt-1">$0.00</p>
+          <p id="cc-summary-limit-ves" class="text-[11px] text-stone-500 dark:text-stone-400 truncate">Bs. 0,00</p>
+        </div>
+
+        <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/80 dark:border-stone-800 shadow-2xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Deuda Utilizada</span>
+          <p id="cc-summary-used-usd" class="font-display font-extrabold text-lg sm:text-xl text-rose-600 dark:text-rose-400 mt-1">$0.00</p>
+          <p id="cc-summary-used-ves" class="text-[11px] text-stone-500 dark:text-stone-400 truncate">Bs. 0,00</p>
+        </div>
+
+        <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/80 dark:border-stone-800 shadow-2xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Disponible</span>
+          <p id="cc-summary-available-usd" class="font-display font-extrabold text-lg sm:text-xl text-emerald-600 dark:text-emerald-400 mt-1">$0.00</p>
+          <p id="cc-summary-available-ves" class="text-[11px] text-stone-500 dark:text-stone-400 truncate">Bs. 0,00</p>
+        </div>
+
+        <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/80 dark:border-stone-800 shadow-2xs flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Uso Línea</span>
+              <span id="cc-utilization-pct" class="text-xs font-display font-extrabold text-teal-700 dark:text-teal-400">0%</span>
+            </div>
+            <p id="cc-cards-count-label" class="text-xs font-semibold text-stone-700 dark:text-stone-300 mt-1">0 tarjetas</p>
+          </div>
+          <div class="mt-2">
+            <div class="w-full h-2 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="cc-utilization-bar" class="h-full bg-teal-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="cc-utilization-hint" class="text-[10px] text-stone-400 mt-1 truncate">Línea saludable</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjetas Registradas -->
+      <section id="credit-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+      <!-- Historial de Consumos y Abonos -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl border border-teal-200/80 dark:border-teal-900/50 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-stone-100 dark:border-stone-800 space-y-3">
+          <div>
+            <h3 class="font-display font-bold text-base text-stone-900 dark:text-white">Consumos y Abonos en Tarjetas</h3>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Historial independiente por tarjeta de crédito</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="cc-filter-search" oninput="renderCcTransactions()" placeholder="Buscar consumo..." class="w-full pl-8 pr-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+            </div>
+
+            <select id="cc-filter-card" onchange="renderCcTransactions()" class="text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500/40">
+              <option value="all">Todas las tarjetas</option>
+            </select>
+
+            <select id="cc-filter-type" onchange="renderCcTransactions()" class="text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500/40">
+              <option value="all">Todos (Consumos/Abonos)</option>
+              <option value="charge">Solo Consumos (+Deuda)</option>
+              <option value="payment">Solo Abonos (-Deuda)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="hidden md:table-header-group">
+              <tr class="border-b border-stone-100 dark:border-stone-800 text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 bg-stone-50/50 dark:bg-stone-900/50">
+                <th class="py-3 px-5">Fecha</th>
+                <th class="py-3 px-4">Descripción / Categoría</th>
+                <th class="py-3 px-4">Tarjeta</th>
+                <th class="py-3 px-4">Tipo / Origen Pago</th>
+                <th class="py-3 px-4 text-right">Monto</th>
+                <th class="py-3 px-4 text-right">Equivalente</th>
+                <th class="py-3 px-5 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="cc-transactions-list" class="divide-y divide-stone-100 dark:divide-stone-800 text-sm block md:table-row-group"></tbody>
+          </table>
+        </div>
+
+        <div id="empty-cc-transactions" class="hidden py-10 px-6 text-center">
+          <div class="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 flex items-center justify-center mx-auto mb-2.5">
+            <i data-lucide="credit-card" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm font-semibold text-stone-700 dark:text-stone-300">No hay movimientos de tarjeta</p>
+          <p class="text-xs text-stone-400 mt-1">Registra un consumo o abono para comenzar.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 4: MÁS / RESPALDO Y AJUSTES ==================== -->
+    <div id="tab-panel-more" class="app-tab-panel hidden space-y-5">
+      <div class="flex items-center gap-2.5">
+        <span class="p-2 rounded-2xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <h2 class="font-display font-bold text-lg text-stone-900 dark:text-white leading-tight">Respaldo y Ajustes</h2>
+          <p class="text-xs text-stone-500 dark:text-stone-400">Almacenamiento local, tasa BCV y copias de seguridad</p>
+        </div>
+      </div>
+
+      <section class="bg-white dark:bg-stone-900 rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between gap-3 pb-4 border-b border-stone-100 dark:border-stone-800">
+          <div>
+            <h3 class="font-display font-bold text-sm text-stone-900 dark:text-white">Tasa Oficial del Día (BCV)</h3>
+            <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Sincronización automática o ajuste manual en Bs./$</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openBcvModal()" class="px-3.5 py-2 rounded-2xl text-xs font-bold bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200">
+              Editar
+            </button>
+            <button type="button" onclick="fetchBcvRate(true)" class="px-3.5 py-2 rounded-2xl text-xs font-bold bg-emerald-600 text-white">
+              Sincronizar
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <h3 class="font-display font-bold text-sm text-stone-900 dark:text-white">Copia de Seguridad (JSON)</h3>
+          <p class="text-xs text-stone-500 dark:text-stone-400">Tus bancos, apartado en dólares y tarjetas de crédito se guardan en este navegador. Exporta un respaldo para conservarlos en otro dispositivo.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <button type="button" onclick="exportData()" class="py-3 px-4 rounded-2xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-bold text-xs flex items-center justify-center gap-2 active:scale-98">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Exportar Respaldo</span>
+            </button>
+
+            <label class="py-3 px-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Importar JSON</span>
+              <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+            </label>
+
+            <button type="button" onclick="openResetModal()" class="py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-900/60 font-bold text-xs flex items-center justify-center gap-2 active:scale-98">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Reiniciar Ejemplo</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- ==================== BOTÓN FLOTANTE DE ACCIÓN RÁPIDA (FAB) ==================== -->
+  <div class="fixed bottom-20 right-4 sm:right-8 z-30 flex flex-col items-end gap-2.5">
+    <div id="fab-menu" class="hidden flex-col items-end gap-2 sheet-enter">
+      <button type="button" onclick="closeFabMenu(); openCcTxModal('charge');" class="flex items-center gap-2.5 bg-white dark:bg-stone-900 text-stone-900 dark:text-white border border-teal-200 dark:border-teal-800 px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-bold active:scale-95">
+        <span>Consumo / Abono Tarjeta</span>
+        <span class="w-7 h-7 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 flex items-center justify-center">
+          <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="closeFabMenu(); openUsdModal('income');" class="flex items-center gap-2.5 bg-white dark:bg-stone-900 text-stone-900 dark:text-white border border-emerald-200 dark:border-emerald-800 px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-bold active:scale-95">
+        <span>Movimiento Apartado USD</span>
+        <span class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+          <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="closeFabMenu(); openTransactionModal('expense');" class="flex items-center gap-2.5 bg-white dark:bg-stone-900 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-700 px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-bold active:scale-95">
+        <span>Egreso en Banco</span>
+        <span class="w-7 h-7 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 flex items-center justify-center">
+          <i data-lucide="minus-circle" class="w-3.5 h-3.5"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="closeFabMenu(); openTransactionModal('income');" class="flex items-center gap-2.5 bg-white dark:bg-stone-900 text-stone-900 dark:text-white border border-stone-200 dark:border-stone-700 px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-bold active:scale-95">
+        <span>Ingreso en Banco</span>
+        <span class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+          <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+        </span>
+      </button>
+    </div>
+
+    <button type="button" id="fab-main-btn" onclick="toggleFabMenu()" title="Registro rápido" class="w-13 h-13 p-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl flex items-center justify-center transition-transform active:scale-95">
+      <i data-lucide="plus" id="fab-icon" class="w-6 h-6 transition-transform duration-200"></i>
+    </button>
+  </div>
+
+  <!-- ==================== BARRA DE NAVEGACIÓN INFERIOR FIJA (BOTTOM NAV) ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-stone-900/95 backdrop-blur-lg border-t border-stone-200/90 dark:border-stone-800 safe-bottom">
+    <div class="max-w-5xl mx-auto px-2 pt-1.5 pb-1 grid grid-cols-4 gap-1">
+      <button type="button" id="nav-btn-banks" onclick="switchAppTab('banks')" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-emerald-600 dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 transition-colors">
+        <i data-lucide="landmark" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Bancos</span>
+      </button>
+
+      <button type="button" id="nav-btn-usd" onclick="switchAppTab('usd')" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors">
+        <i data-lucide="banknote" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Apartado USD</span>
+      </button>
+
+      <button type="button" id="nav-btn-cards" onclick="switchAppTab('cards')" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors">
+        <i data-lucide="credit-card" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Tarjetas</span>
+      </button>
+
+      <button type="button" id="nav-btn-more" onclick="switchAppTab('more')" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Más</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL: NUEVO MOVIMIENTO BANCARIO ==================== -->
+  <div id="modal-transaction" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-950/55 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden sheet-enter max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between shrink-0">
+        <h3 id="tx-modal-title" class="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white">Registrar Movimiento Bancario</h3>
+        <button type="button" onclick="closeModal('modal-transaction')" class="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-transaction" onsubmit="saveTransaction(event)" class="p-5 space-y-4 overflow-y-auto safe-bottom">
+        <div class="grid grid-cols-2 gap-2 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl">
+          <button type="button" id="btn-type-income" onclick="setTxType('income')" class="py-2.5 rounded-xl text-xs font-bold transition-all">
+            + Ingreso Banco
+          </button>
+          <button type="button" id="btn-type-expense" onclick="setTxType('expense')" class="py-2.5 rounded-xl text-xs font-bold transition-all">
+            - Egreso Banco
+          </button>
+        </div>
+        <input type="hidden" id="tx-type" value="expense" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Banco / Cuenta</label>
+            <select id="tx-account" required onchange="onTxAccountChange()" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Moneda del Monto</label>
+            <select id="tx-currency" onchange="updateTxPreviewConversion()" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+              <option value="VES">Bolívares (Bs. VES)</option>
+              <option value="USD">Dólares ($ USD)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400">Monto</label>
+            <span id="tx-conversion-hint" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Equivalente: $0.00</span>
+          </div>
+          <input type="number" step="0.01" min="0.01" id="tx-amount" required oninput="updateTxPreviewConversion()" placeholder="0.00" class="w-full px-4 py-3 text-xl font-display font-extrabold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+        </div>
+
+        <!-- Selector de Comisión Bancaria Venezuela -->
+        <div id="tx-fee-wrapper" class="bg-stone-50 dark:bg-stone-800/70 border border-stone-200/90 dark:border-stone-700/80 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="tx-bank-fee-type" class="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-300">
+              <i data-lucide="landmark" class="w-3.5 h-3.5 text-emerald-600"></i>
+              <span>Comisión Bancaria (Tarifario VE)</span>
+            </label>
+            <span id="tx-fee-badge" class="text-[11px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded-lg">Bs. 0,00</span>
+          </div>
+
+          <select id="tx-bank-fee-type" onchange="onBankFeeTypeChange()" class="w-full px-3 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+            <option value="none">Sin comisión / Mismo banco (0%)</option>
+            <option value="p2p">Pago Móvil P2P / Crédito Inmediato (0,30% • mín. Bs. 14)</option>
+            <option value="p2c">Pago Móvil a Comercio P2C / Empresa (1,50% • mín. Bs. 14)</option>
+            <option value="c2p">Cobro de Comercio C2P / Débito Inmediato (2,00% • mín. Bs. 14)</option>
+            <option value="atm_own">Retiro Cajero Propio (3,00%)</option>
+            <option value="atm_other">Retiro Cajero Otro Banco (5,00%)</option>
+            <option value="fx_buy">Compra Divisas / Venta Moneda Extranjera (0,50%)</option>
+            <option value="intl_card">Uso Tarjeta Prepagada en el Exterior (1,50%)</option>
+            <option value="rejected">Operación Rechazada / Reversada (Bs. 14,00 fijo)</option>
+            <option value="custom">Comisión manual personalizada...</option>
+          </select>
+
+          <div id="tx-custom-fee-box" class="hidden pt-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-stone-500">Comisión (<span id="tx-custom-fee-curr">Bs.</span>):</span>
+              <input type="number" step="0.01" min="0" id="tx-custom-fee-amount" oninput="updateTxPreviewConversion()" placeholder="0.00" class="flex-1 px-3 py-1.5 text-xs font-bold bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+          </div>
+
+          <div id="tx-total-with-fee-row" class="hidden pt-2 border-t border-stone-200/70 dark:border-stone-700/70 flex items-center justify-between text-xs">
+            <span class="text-stone-500 dark:text-stone-400">Total real debitado del banco:</span>
+            <span id="tx-total-with-fee-val" class="font-display font-bold text-stone-900 dark:text-white">Bs. 0,00</span>
+          </div>
+        </div>
+
+        <div id="tx-category-wrapper">
+          <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Categoría</label>
+          <select id="tx-category" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Descripción / Nota</label>
+            <input type="text" id="tx-description" required placeholder="Ej. Mercado semanal, Pago móvil..." class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Fecha</label>
+            <input type="date" id="tx-date" required class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-transaction')" class="px-4 py-2.5 rounded-2xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Guardar en Banco</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: APARTADO DÓLARES (INDEPENDIENTE) ==================== -->
+  <div id="modal-usd-vault" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-950/55 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-emerald-200 dark:border-emerald-800/80 shadow-2xl overflow-hidden sheet-enter max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 bg-emerald-950 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="usd-modal-title" class="font-display font-bold text-base">Movimiento en Apartado USD</h3>
+          <p class="text-[11px] text-emerald-300/80">Operación independiente • No afecta saldos bancarios</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-usd-vault')" class="p-1.5 rounded-xl text-emerald-300 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveUsdVaultTransaction(event)" class="p-5 space-y-4 overflow-y-auto safe-bottom">
+        <div class="grid grid-cols-2 gap-2 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl">
+          <button type="button" id="btn-usd-type-income" onclick="setUsdTxType('income')" class="py-2.5 rounded-xl text-xs font-bold transition-all">
+            + Ingreso USD ($)
+          </button>
+          <button type="button" id="btn-usd-type-expense" onclick="setUsdTxType('expense')" class="py-2.5 rounded-xl text-xs font-bold transition-all">
+            - Egreso USD ($)
+          </button>
+        </div>
+        <input type="hidden" id="usd-tx-type" value="income" />
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400">Monto en Dólares ($ USD)</label>
+            <span id="usd-tx-ves-hint" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Ref. BCV: Bs. 0,00</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 font-display font-extrabold text-lg text-emerald-600">$</span>
+            <input type="number" step="0.01" min="0.01" id="usd-tx-amount" required oninput="updateUsdTxPreview()" placeholder="0.00" class="w-full pl-9 pr-4 py-3 text-xl font-display font-extrabold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Medio / Ubicación</label>
+            <select id="usd-tx-method" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+              <option value="Efectivo USD">Efectivo USD</option>
+              <option value="Zelle / Billetera">Zelle / Billetera</option>
+              <option value="Binance / USDT">Binance / USDT</option>
+              <option value="Caja / Ahorro Físico">Caja / Ahorro Físico</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Categoría</label>
+            <select id="usd-tx-category" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Concepto / Nota</label>
+            <input type="text" id="usd-tx-description" required placeholder="Ej. Venta del día, Pago proveedor..." class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Fecha</label>
+            <input type="date" id="usd-tx-date" required class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-usd-vault')" class="px-4 py-2.5 rounded-2xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Guardar en Apartado USD</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AGREGAR / EDITAR TARJETA DE CRÉDITO ==================== -->
+  <div id="modal-credit-card" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-950/55 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-teal-200 dark:border-teal-800/80 shadow-2xl overflow-hidden sheet-enter max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 bg-teal-950 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="cc-modal-title" class="font-display font-bold text-base">Agregar Tarjeta de Crédito</h3>
+          <p class="text-[11px] text-teal-300/80">Módulo independiente • No altera saldos bancarios</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-credit-card')" class="p-1.5 rounded-xl text-teal-300 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveCreditCard(event)" class="p-5 space-y-4 overflow-y-auto safe-bottom">
+        <input type="hidden" id="cc-id" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Nombre / Emisor de la Tarjeta</label>
+          <input type="text" id="cc-name" required placeholder="Ej. Banesco Visa, Mercantil Mastercard..." class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Moneda</label>
+            <select id="cc-currency" class="w-full px-3 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40">
+              <option value="USD">Dólares ($ USD)</option>
+              <option value="VES">Bolívares (Bs. VES)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Límite de Crédito</label>
+            <input type="number" step="0.01" min="0.01" id="cc-limit" required placeholder="1000.00" class="w-full px-3 py-2.5 text-sm font-semibold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Saldo Utilizado</label>
+            <input type="number" step="0.01" min="0" id="cc-used" required placeholder="0.00" class="w-full px-3 py-2.5 text-sm font-semibold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Día de Corte (1-31)</label>
+            <input type="number" min="1" max="31" id="cc-cutoff-day" placeholder="Ej. 15" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Día de Pago (1-31)</label>
+            <input type="number" min="1" max="31" id="cc-due-day" placeholder="Ej. 5" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1.5">Color Distintivo</label>
+          <div class="flex items-center gap-2.5" id="cc-color-picker">
+            <button type="button" data-color="emerald" onclick="selectCcColor('emerald')" class="w-7 h-7 rounded-full bg-emerald-500 ring-2 ring-offset-2 ring-emerald-500 dark:ring-offset-stone-900"></button>
+            <button type="button" data-color="sky" onclick="selectCcColor('sky')" class="w-7 h-7 rounded-full bg-sky-500"></button>
+            <button type="button" data-color="indigo" onclick="selectCcColor('indigo')" class="w-7 h-7 rounded-full bg-indigo-500"></button>
+            <button type="button" data-color="amber" onclick="selectCcColor('amber')" class="w-7 h-7 rounded-full bg-amber-500"></button>
+            <button type="button" data-color="rose" onclick="selectCcColor('rose')" class="w-7 h-7 rounded-full bg-rose-500"></button>
+            <button type="button" data-color="stone" onclick="selectCcColor('stone')" class="w-7 h-7 rounded-full bg-stone-600"></button>
+          </div>
+          <input type="hidden" id="cc-color" value="emerald" />
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-credit-card')" class="px-4 py-2.5 rounded-2xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm">Guardar Tarjeta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONSUMO / ABONO EN TARJETA DE CRÉDITO ==================== -->
+  <div id="modal-cc-tx" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-950/55 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-teal-200 dark:border-teal-800/80 shadow-2xl overflow-hidden sheet-enter max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 bg-teal-950 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="cc-tx-modal-title" class="font-display font-bold text-base">Movimiento en Tarjeta de Crédito</h3>
+          <p class="text-[11px] text-teal-300/80">Actualiza saldo utilizado y crédito disponible</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-cc-tx')" class="p-1.5 rounded-xl text-teal-300 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveCcTransaction(event)" class="p-5 space-y-4 overflow-y-auto safe-bottom">
+        <div class="grid grid-cols-2 gap-2 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl">
+          <button type="button" id="btn-cc-type-charge" onclick="setCcTxType('charge')" class="py-2.5 rounded-xl text-xs font-bold transition-all">
+            + Consumo / Cargo
+          </button>
+          <button type="button" id="btn-cc-type-payment" onclick="setCcTxType('payment')" class="py-2.5 rounded-xl text-xs font-bold transition-all">
+            - Abono / Pago
+          </button>
+        </div>
+        <input type="hidden" id="cc-tx-type" value="charge" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Tarjeta de Crédito</label>
+            <select id="cc-tx-card" required onchange="onCcTxCardChange()" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Moneda del Monto</label>
+            <select id="cc-tx-currency" onchange="updateCcTxPreview()" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40">
+              <option value="USD">Dólares ($ USD)</option>
+              <option value="VES">Bolívares (Bs. VES)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400">Monto</label>
+            <span id="cc-tx-conversion-hint" class="text-[11px] font-semibold text-teal-600 dark:text-teal-400">Equivalente BCV: Bs. 0,00</span>
+          </div>
+          <input type="number" step="0.01" min="0.01" id="cc-tx-amount" required oninput="updateCcTxPreview()" placeholder="0.00" class="w-full px-4 py-3 text-xl font-display font-extrabold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Categoría</label>
+            <select id="cc-tx-category" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Origen / Nota de Pago</label>
+            <select id="cc-tx-source" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40">
+              <option value="Registro Independiente">Registro Independiente</option>
+              <option value="Desde Banco (Referencia)">Desde Banco (Referencia)</option>
+              <option value="Desde Apartado USD (Referencia)">Desde Apartado USD (Referencia)</option>
+              <option value="Efectivo / Otro Medio">Efectivo / Otro Medio</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Descripción / Concepto</label>
+            <input type="text" id="cc-tx-description" required placeholder="Ej. Compra farmacia, Abono mensual..." class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Fecha</label>
+            <input type="date" id="cc-tx-date" required class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500/40" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-cc-tx')" class="px-4 py-2.5 rounded-2xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm">Guardar Movimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AGREGAR / EDITAR BANCO ==================== -->
+  <div id="modal-account" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-950/55 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden sheet-enter">
+      <div class="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
+        <h3 id="acc-modal-title" class="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white">Agregar Banco / Cuenta</h3>
+        <button type="button" onclick="closeModal('modal-account')" class="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveAccount(event)" class="p-5 space-y-4 safe-bottom">
+        <input type="hidden" id="acc-id" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Nombre del Banco o Cuenta</label>
+          <input type="text" id="acc-name" required placeholder="Ej. Banesco, Mercantil, BDV, Provincial..." class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Moneda Principal</label>
+            <select id="acc-currency" class="w-full px-3.5 py-2.5 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+              <option value="VES">Bolívares (Bs.)</option>
+              <option value="USD">Dólares ($ USD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Saldo Actual</label>
+            <input type="number" step="0.01" id="acc-balance" required placeholder="0.00" class="w-full px-3.5 py-2.5 text-sm font-semibold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1.5">Color Distintivo</label>
+          <div class="flex items-center gap-2.5" id="acc-color-picker">
+            <button type="button" data-color="emerald" onclick="selectAccColor('emerald')" class="w-7 h-7 rounded-full bg-emerald-500 ring-2 ring-offset-2 ring-emerald-500 dark:ring-offset-stone-900"></button>
+            <button type="button" data-color="sky" onclick="selectAccColor('sky')" class="w-7 h-7 rounded-full bg-sky-500"></button>
+            <button type="button" data-color="indigo" onclick="selectAccColor('indigo')" class="w-7 h-7 rounded-full bg-indigo-500"></button>
+            <button type="button" data-color="amber" onclick="selectAccColor('amber')" class="w-7 h-7 rounded-full bg-amber-500"></button>
+            <button type="button" data-color="rose" onclick="selectAccColor('rose')" class="w-7 h-7 rounded-full bg-rose-500"></button>
+            <button type="button" data-color="stone" onclick="selectAccColor('stone')" class="w-7 h-7 rounded-full bg-stone-600"></button>
+          </div>
+          <input type="hidden" id="acc-color" value="emerald" />
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-account')" class="px-4 py-2.5 rounded-2xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm">Guardar Cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EDITAR TASA BCV MANUALMENTE ==================== -->
+  <div id="modal-bcv" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-950/55 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden sheet-enter">
+      <div class="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
+        <h3 class="font-display font-bold text-base text-stone-900 dark:text-white">Ajustar Tasa Oficial BCV</h3>
+        <button type="button" onclick="closeModal('modal-bcv')" class="p-1.5 rounded-xl text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form onsubmit="saveManualBcv(event)" class="p-5 space-y-4 safe-bottom">
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">Valor de $1 USD en Bolívares (Bs.)</label>
+          <input type="number" step="0.0001" min="0.01" id="input-manual-bcv" required class="w-full px-4 py-3 text-xl font-display font-bold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="fetchBcvRate(true); closeModal('modal-bcv');" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Obtener en línea</span>
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Aplicar Tasa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMACIÓN ==================== -->
+  <div id="modal-confirm" class="fixed inset-0 z-[60] hidden items-center justify-center bg-stone-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-stone-900 w-full max-w-sm rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-5 space-y-4 sheet-enter">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="font-display font-bold text-base text-stone-900 dark:text-white">Confirmar acción</h3>
+          <p id="confirm-message" class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">¿Estás seguro de continuar?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modal-confirm')" class="px-4 py-2 rounded-2xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">Cancelar</button>
+        <button type="button" id="confirm-action-btn" class="px-4 py-2 rounded-2xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANEL FLOTANTE: CALCULADORA + CONVERSOR BCV ==================== -->
+  <div id="calculator-panel" class="fixed bottom-20 right-3.5 sm:right-6 z-40 w-[330px] max-w-[calc(100vw-1.75rem)] bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl hidden flex-col overflow-hidden sheet-enter">
+    <div class="px-4 py-3 bg-stone-900 dark:bg-stone-950 text-white flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="calculator" class="w-4 h-4 text-emerald-400"></i>
+        <span class="font-display font-bold text-xs tracking-wide">Calculadora & Conversor BCV</span>
+      </div>
+      <button type="button" onclick="toggleCalculator()" class="p-1 rounded-lg text-stone-400 hover:text-white">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 border-b border-stone-200/70 dark:border-stone-800 space-y-2">
+      <div class="flex items-center justify-between text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+        <span>Tasa BCV: <strong id="calc-bcv-label" class="text-stone-700 dark:text-stone-200">54.25</strong></span>
+        <button type="button" onclick="copyCalcResult()" class="text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 font-bold">
+          <i data-lucide="copy" class="w-3 h-3"></i>
+          <span>Copiar</span>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-white dark:bg-stone-900 px-2.5 py-1.5 rounded-xl border border-stone-200/80 dark:border-stone-800">
+          <span class="block text-[10px] font-bold text-stone-400">Si son USD ($)</span>
+          <span id="calc-to-ves" class="font-display font-bold text-xs text-stone-800 dark:text-stone-200 truncate block">Bs. 0,00</span>
+        </div>
+        <div class="bg-white dark:bg-stone-900 px-2.5 py-1.5 rounded-xl border border-stone-200/80 dark:border-stone-800">
+          <span class="block text-[10px] font-bold text-stone-400">Si son Bolívares</span>
+          <span id="calc-to-usd" class="font-display font-bold text-xs text-emerald-600 dark:text-emerald-400 truncate block">$0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-4 pb-2 text-right bg-stone-50/50 dark:bg-stone-900">
+      <div id="calc-history" class="text-xs text-stone-400 h-4 truncate"></div>
+      <div id="calc-display" class="font-display font-extrabold text-2xl text-stone-900 dark:text-white truncate mt-0.5">0</div>
+    </div>
+
+    <div class="p-3.5 pt-2 grid grid-cols-4 gap-2 text-sm font-display font-bold">
+      <button type="button" onclick="calcClear()" class="py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100">C</button>
+      <button type="button" onclick="calcBackspace()" class="py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 flex items-center justify-center"><i data-lucide="delete" class="w-4 h-4"></i></button>
+      <button type="button" onclick="calcPercent()" class="py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200">%</button>
+      <button type="button" onclick="calcOp('/')" class="py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200">÷</button>
+
+      <button type="button" onclick="calcInput('7')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">7</button>
+      <button type="button" onclick="calcInput('8')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">8</button>
+      <button type="button" onclick="calcInput('9')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">9</button>
+      <button type="button" onclick="calcOp('*')" class="py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200">×</button>
+
+      <button type="button" onclick="calcInput('4')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">4</button>
+      <button type="button" onclick="calcInput('5')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">5</button>
+      <button type="button" onclick="calcInput('6')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">6</button>
+      <button type="button" onclick="calcOp('-')" class="py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200">−</button>
+
+      <button type="button" onclick="calcInput('1')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">1</button>
+      <button type="button" onclick="calcInput('2')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">2</button>
+      <button type="button" onclick="calcInput('3')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">3</button>
+      <button type="button" onclick="calcOp('+')" class="py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200">+</button>
+
+      <button type="button" onclick="calcInput('0')" class="col-span-2 py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">0</button>
+      <button type="button" onclick="calcInput('.')" class="py-2.5 rounded-xl bg-stone-100/70 dark:bg-stone-800/70 hover:bg-stone-200 dark:hover:bg-stone-800">.</button>
+      <button type="button" onclick="calcEquals()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">=</button>
+    </div>
+
+    <div class="px-3.5 pb-3.5 grid grid-cols-3 gap-1.5">
+      <button type="button" onclick="useCalcInTransaction()" class="py-2 px-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-[10px] font-bold text-stone-700 dark:text-stone-200 transition-colors flex items-center justify-center gap-1">
+        <i data-lucide="landmark" class="w-3 h-3 text-stone-500"></i>
+        <span>Banco</span>
+      </button>
+      <button type="button" onclick="useCalcInUsdVault()" class="py-2 px-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 transition-colors flex items-center justify-center gap-1">
+        <i data-lucide="banknote" class="w-3 h-3 text-emerald-600"></i>
+        <span>USD</span>
+      </button>
+      <button type="button" onclick="useCalcInCreditCard()" class="py-2 px-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-[10px] font-bold text-teal-700 dark:text-teal-300 transition-colors flex items-center justify-center gap-1">
+        <i data-lucide="credit-card" class="w-3 h-3 text-teal-600"></i>
+        <span>Tarjeta</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== LÓGICA DE LA APLICACIÓN ==================== -->
+  <script>
+    const STORAGE_KEY = 'claridad_finanzas_ve_v3';
+
+    const BANK_FEE_RULES = {
+      none:      { label: 'Sin comisión', rate: 0, minVes: 0, fixedVes: 0 },
+      p2p:       { label: 'Pago Móvil P2P / Transf. Inmediata (0,30%)', rate: 0.003, minVes: 14.00, fixedVes: 0 },
+      p2c:       { label: 'Pago a Comercio P2C / Empresa (1,50%)', rate: 0.015, minVes: 14.00, fixedVes: 0 },
+      c2p:       { label: 'Cobro C2P / Débito Inmediato (2,00%)', rate: 0.02, minVes: 14.00, fixedVes: 0 },
+      atm_own:   { label: 'Retiro Cajero Propio (3,00%)', rate: 0.03, minVes: 0, fixedVes: 0 },
+      atm_other: { label: 'Retiro Cajero Otro Banco (5,00%)', rate: 0.05, minVes: 0, fixedVes: 0 },
+      fx_buy:    { label: 'Compra Divisas / Venta Moneda Ext. (0,50%)', rate: 0.005, minVes: 0, fixedVes: 0 },
+      intl_card: { label: 'Uso Tarjeta Prepagada Exterior (1,50%)', rate: 0.015, minVes: 0, fixedVes: 0 },
+      rejected:  { label: 'Operación Rechazada / Reversada', rate: 0, minVes: 0, fixedVes: 14.00 },
+      custom:    { label: 'Comisión bancaria personalizada', rate: 0, minVes: 0, fixedVes: 0 }
+    };
+
+    const CATEGORIES = {
+      income: [
+        { id: 'salary', label: 'Salario / Honorarios', bucket: 'income' },
+        { id: 'sales', label: 'Ventas / Negocio', bucket: 'income' },
+        { id: 'freelance', label: 'Servicios / Freelance', bucket: 'income' },
+        { id: 'dividends', label: 'Rendimientos / Otros Ingresos', bucket: 'income' }
+      ],
+      expense: [
+        { id: 'food', label: 'Alimentación y Mercado', bucket: 'needs', bucketLabel: '50% Necesidades' },
+        { id: 'utilities', label: 'Servicios (Luz, Internet, Teléfono)', bucket: 'needs', bucketLabel: '50% Necesidades' },
+        { id: 'housing', label: 'Vivienda / Condominio / Alquiler', bucket: 'needs', bucketLabel: '50% Necesidades' },
+        { id: 'health', label: 'Salud y Farmacia', bucket: 'needs', bucketLabel: '50% Necesidades' },
+        { id: 'transport', label: 'Transporte y Combustible', bucket: 'needs', bucketLabel: '50% Necesidades' },
+        { id: 'bank_fees', label: 'Comisiones y Cargos Bancarios', bucket: 'needs', bucketLabel: '50% Necesidades' },
+        { id: 'leisure', label: 'Salidas, Restaurantes y Ocio', bucket: 'wants', bucketLabel: '30% Deseos' },
+        { id: 'shopping', label: 'Compras Personales y Ropa', bucket: 'wants', bucketLabel: '30% Deseos' },
+        { id: 'subscriptions', label: 'Suscripciones y Entretenimiento', bucket: 'wants', bucketLabel: '30% Deseos' },
+        { id: 'savings', label: 'Ahorro / Fondo de Emergencia', bucket: 'savings', bucketLabel: '20% Ahorro' },
+        { id: 'investment', label: 'Inversión / Reserva USD', bucket: 'savings', bucketLabel: '20% Ahorro' }
+      ]
+    };
+
+    const USD_VAULT_CATEGORIES = {
+      income: [
+        'Ventas en Efectivo / Divisas',
+        'Cobro Servicios / Honorarios',
+        'Cambio / Reposición de Caja',
+        'Aporte Personal / Otros'
+      ],
+      expense: [
+        'Compra de Insumos / Mercancía',
+        'Gastos Operativos / Pagos',
+        'Gastos Personales / Salidas',
+        'Ahorro / Reserva Guardada',
+        'Otros Egresos USD'
+      ]
+    };
+
+    const CC_CATEGORIES = {
+      charge: [
+        'Alimentación y Mercado',
+        'Salud y Farmacia',
+        'Servicios y Suscripciones',
+        'Compras y Comercio',
+        'Restaurantes y Ocio',
+        'Transporte y Viajes',
+        'Otros Consumos'
+      ],
+      payment: [
+        'Pago Total del Corte',
+        'Abono Parcial / Cuota',
+        'Pago Anticipado / Liberación de Cupo',
+        'Ajuste / Reembolso'
+      ]
+    };
+
+    const COLOR_MAP = {
+      emerald: { bg: 'bg-emerald-500', soft: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-200/70 dark:border-emerald-800/50' },
+      sky:     { bg: 'bg-sky-500',     soft: 'bg-sky-50 dark:bg-sky-950/40',         text: 'text-sky-600 dark:text-sky-400',         border: 'border-sky-200/70 dark:border-sky-800/50' },
+      indigo:  { bg: 'bg-indigo-500',  soft: 'bg-indigo-50 dark:bg-indigo-950/40',   text: 'text-indigo-600 dark:text-indigo-400',   border: 'border-indigo-200/70 dark:border-indigo-800/50' },
+      amber:   { bg: 'bg-amber-500',   soft: 'bg-amber-50 dark:bg-amber-950/40',     text: 'text-amber-600 dark:text-amber-400',     border: 'border-amber-200/70 dark:border-amber-800/50' },
+      rose:    { bg: 'bg-rose-500',    soft: 'bg-rose-50 dark:bg-rose-950/40',       text: 'text-rose-600 dark:text-rose-400',       border: 'border-rose-200/70 dark:border-rose-800/50' },
+      stone:   { bg: 'bg-stone-600',   soft: 'bg-stone-100 dark:bg-stone-800/60',    text: 'text-stone-700 dark:text-stone-300',     border: 'border-stone-200 dark:border-stone-700' }
+    };
+
+    let activeAppTab = 'banks';
+    let fabOpen = false;
+
+    function getDefaultState() {
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        bcvRate: 54.25,
+        bcvUpdatedAt: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
+        theme: 'light',
+        accounts: [
+          { id: 'acc_1', name: 'Banesco (Pago Móvil)', currency: 'VES', balance: 18450.00, color: 'emerald' },
+          { id: 'acc_2', name: 'Banco de Venezuela', currency: 'VES', balance: 6200.00, color: 'rose' },
+          { id: 'acc_3', name: 'Mercantil', currency: 'VES', balance: 4500.00, color: 'sky' }
+        ],
+        transactions: [
+          { id: 'tx_1', type: 'income', accountId: 'acc_1', currency: 'VES', amount: 16275.00, feeAmount: 0, feeType: 'none', category: 'freelance', description: 'Asesoría recibida Pago Móvil', date: today },
+          { id: 'tx_2', type: 'expense', accountId: 'acc_1', currency: 'VES', amount: 4882.50, feeAmount: 14.65, feeType: 'p2p', category: 'food', description: 'Compra semanal supermercado', date: today }
+        ],
+        usdTransactions: [
+          { id: 'usd_1', type: 'income', amount: 250.00, method: 'Efectivo USD', category: 'Ventas en Efectivo / Divisas', description: 'Ventas cobradas en efectivo', date: today },
+          { id: 'usd_2', type: 'expense', amount: 45.00, method: 'Efectivo USD', category: 'Compra de Insumos / Mercancía', description: 'Compra de insumos en divisas', date: today }
+        ],
+        creditCards: [
+          { id: 'cc_1', name: 'Banesco Visa', currency: 'USD', creditLimit: 1500.00, usedBalance: 320.00, cutoffDay: 18, dueDay: 5, color: 'emerald' },
+          { id: 'cc_2', name: 'Mercantil Mastercard', currency: 'VES', creditLimit: 45000.00, usedBalance: 11250.00, cutoffDay: 22, dueDay: 10, color: 'sky' }
+        ],
+        creditCardTransactions: [
+          { id: 'cctx_1', type: 'charge', cardId: 'cc_1', currency: 'USD', amount: 320.00, category: 'Compras y Comercio', source: 'Registro Independiente', description: 'Equipos y accesorios de oficina', date: today },
+          { id: 'cctx_2', type: 'charge', cardId: 'cc_2', currency: 'VES', amount: 14250.00, category: 'Alimentación y Mercado', source: 'Registro Independiente', description: 'Mercado mensual en comercio', date: today },
+          { id: 'cctx_3', type: 'payment', cardId: 'cc_2', currency: 'VES', amount: 3000.00, category: 'Abono Parcial / Cuota', source: 'Desde Banco (Referencia)', description: 'Abono a cuenta de tarjeta', date: today }
+        ]
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw =
+          localStorage.getItem(STORAGE_KEY) ||
+          localStorage.getItem('claridad_finanzas_ve_v2') ||
+          localStorage.getItem('claridad_finanzas_ve_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
+            if (!Array.isArray(parsed.usdTransactions)) parsed.usdTransactions = [];
+            if (!Array.isArray(parsed.creditCards)) parsed.creditCards = [];
+            if (!Array.isArray(parsed.creditCardTransactions)) parsed.creditCardTransactions = [];
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Error leyendo localStorage:', e);
+      }
+      return getDefaultState();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('No se pudo guardar localmente.', 'error');
+      }
+    }
+
+    // ==================== NAVEGACIÓN TIPO APP MÓVIL ====================
+    function switchAppTab(tabName) {
+      activeAppTab = tabName;
+      closeFabMenu();
+
+      const panels = ['banks', 'usd', 'cards', 'more'];
+      panels.forEach(name => {
+        const panel = document.getElementById(`tab-panel-${name}`);
+        const navBtn = document.getElementById(`nav-btn-${name}`);
+        if (panel) {
+          panel.classList.toggle('hidden', name !== tabName);
+        }
+        if (navBtn) {
+          if (name === tabName) {
+            navBtn.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl text-emerald-600 dark:text-emerald-400 bg-emerald-50/90 dark:bg-emerald-950/50 transition-colors';
+          } else {
+            navBtn.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors';
+          }
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    function toggleFabMenu() {
+      fabOpen = !fabOpen;
+      const menu = document.getElementById('fab-menu');
+      const icon = document.getElementById('fab-icon');
+      menu.classList.toggle('hidden', !fabOpen);
+      menu.classList.toggle('flex', fabOpen);
+      if (icon) {
+        icon.style.transform = fabOpen ? 'rotate(45deg)' : 'rotate(0deg)';
+      }
+    }
+
+    function closeFabMenu() {
+      fabOpen = false;
+      const menu = document.getElementById('fab-menu');
+      const icon = document.getElementById('fab-icon');
+      if (menu) {
+        menu.classList.add('hidden');
+        menu.classList.remove('flex');
+      }
+      if (icon) {
+        icon.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    // ==================== FORMATEADORES Y CONVERSIÓN ====================
+    function formatUSD(amount) {
+      const num = Number(amount) || 0;
+      return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatVES(amount) {
+      const num = Number(amount) || 0;
+      return 'Bs. ' + num.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function toUSD(amount, currency) {
+      const num = Number(amount) || 0;
+      return currency === 'USD' ? num : num / state.bcvRate;
+    }
+
+    function toVES(amount, currency) {
+      const num = Number(amount) || 0;
+      return currency === 'VES' ? num : num * state.bcvRate;
+    }
+
+    function calculateBankFee(amount, currency, feeType, customFeeVal = 0) {
+      if (!feeType || feeType === 'none') return 0;
+
+      if (feeType === 'custom') {
+        const val = parseFloat(customFeeVal) || 0;
+        return Number(Math.max(0, val).toFixed(2));
+      }
+
+      const rule = BANK_FEE_RULES[feeType];
+      if (!rule) return 0;
+
+      if (rule.fixedVes > 0) {
+        const feeInTxCurrency = currency === 'VES'
+          ? rule.fixedVes
+          : toUSD(rule.fixedVes, 'VES');
+        return Number(feeInTxCurrency.toFixed(2));
+      }
+
+      const baseAmount = Math.max(0, parseFloat(amount) || 0);
+      if (baseAmount === 0) return 0;
+
+      let rawFee = baseAmount * rule.rate;
+      if (rule.minVes > 0) {
+        const minInTxCurrency = currency === 'VES'
+          ? rule.minVes
+          : toUSD(rule.minVes, 'VES');
+        rawFee = Math.max(rawFee, minInTxCurrency);
+      }
+
+      return Number(rawFee.toFixed(2));
+    }
+
+    // ==================== TASA BCV ====================
+    async function fetchBcvRate(notify = false) {
+      const icon = document.getElementById('icon-sync-bcv');
+      if (icon) icon.classList.add('animate-spin');
+
+      try {
+        const response = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Respuesta no válida');
+        const data = await response.json();
+
+        const rate = parseFloat(data.promedio || data.venta || data.compra);
+        if (!isNaN(rate) && rate > 0) {
+          state.bcvRate = Number(rate.toFixed(4));
+          state.bcvUpdatedAt = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+          persistState();
+          renderAll();
+          if (notify) showToast(`Tasa BCV actualizada: ${state.bcvRate.toFixed(2)} Bs./$`, 'success');
+        } else {
+          throw new Error('Valor inválido');
+        }
+      } catch (err) {
+        if (notify) {
+          showToast('No se pudo conectar con la API BCV. Puedes ajustarla manualmente.', 'warning');
+        }
+      } finally {
+        if (icon) setTimeout(() => icon.classList.remove('animate-spin'), 400);
+      }
+    }
+
+    function openBcvModal() {
+      document.getElementById('input-manual-bcv').value = state.bcvRate;
+      openModal('modal-bcv');
+    }
+
+    function saveManualBcv(e) {
+      e.preventDefault();
+      const val = parseFloat(document.getElementById('input-manual-bcv').value);
+      if (isNaN(val) || val <= 0) {
+        showToast('Ingresa una tasa válida mayor a 0', 'error');
+        return;
+      }
+      state.bcvRate = Number(val.toFixed(4));
+      state.bcvUpdatedAt = 'Manual • ' + new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      persistState();
+      closeModal('modal-bcv');
+      renderAll();
+      showToast(`Tasa BCV actualizada a ${state.bcvRate.toFixed(2)} Bs./$`, 'success');
+    }
+
+    // ==================== RENDERIZADO ====================
+    function renderAll() {
+      document.getElementById('header-bcv-rate').textContent = state.bcvRate.toFixed(2);
+      document.getElementById('bcv-last-update').textContent = state.bcvUpdatedAt || 'Actualizado';
+      document.getElementById('calc-bcv-label').textContent = state.bcvRate.toFixed(2);
+      updateCalcConversions();
+
+      renderAccounts();
+      renderSummaryAnd503020();
+      renderTransactions();
+      renderUsdVault();
+      renderCreditCards();
+      renderCcTransactions();
+      lucide.createIcons();
+    }
+
+    function renderAccounts() {
+      const grid = document.getElementById('accounts-grid');
+      const filterSelect = document.getElementById('filter-account');
+      const currentFilter = filterSelect.value;
+
+      grid.innerHTML = '';
+      filterSelect.innerHTML = '<option value="all">Todos los bancos</option>';
+
+      if (state.accounts.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white dark:bg-stone-900 rounded-3xl p-7 border border-dashed border-stone-300 dark:border-stone-700 text-center">
+            <p class="text-sm font-semibold text-stone-700 dark:text-stone-300">Aún no tienes bancos o cuentas registradas</p>
+            <button type="button" onclick="openAccountModal()" class="mt-3 px-4 py-2 rounded-2xl bg-emerald-600 text-white text-xs font-bold">Agregar mi primer banco</button>
+          </div>
+        `;
+        return;
+      }
+
+      state.accounts.forEach(acc => {
+        const theme = COLOR_MAP[acc.color] || COLOR_MAP.emerald;
+        const primaryFormatted = acc.currency === 'USD' ? formatUSD(acc.balance) : formatVES(acc.balance);
+        const secondaryFormatted = acc.currency === 'USD'
+          ? `≈ ${formatVES(toVES(acc.balance, 'USD'))}`
+          : `≈ ${formatUSD(toUSD(acc.balance, 'VES'))}`;
+
+        const opt = document.createElement('option');
+        opt.value = acc.id;
+        opt.textContent = acc.name;
+        filterSelect.appendChild(opt);
+
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-stone-900 rounded-3xl p-4 sm:p-5 border border-stone-200/80 dark:border-stone-800 shadow-2xs flex flex-col justify-between';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-3 h-3 rounded-full ${theme.bg} shrink-0"></span>
+              <h3 class="font-display font-bold text-sm text-stone-900 dark:text-white truncate">${escapeHTML(acc.name)}</h3>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openAccountModal('${acc.id}')" title="Editar cuenta" class="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="confirmDeleteAccount('${acc.id}')" title="Eliminar cuenta" class="p-1.5 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <p class="font-display font-extrabold text-lg sm:text-xl text-stone-900 dark:text-white tracking-tight">${primaryFormatted}</p>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${theme.soft} ${theme.text}">${acc.currency}</span>
+            </div>
+            <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5 font-medium">${secondaryFormatted}</p>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      filterSelect.value = currentFilter;
+    }
+
+    function renderSummaryAnd503020() {
+      let totalUSD = 0;
+      state.accounts.forEach(acc => {
+        totalUSD += toUSD(acc.balance, acc.currency);
+      });
+      const totalVES = toVES(totalUSD, 'USD');
+
+      document.getElementById('total-balance-usd').textContent = formatUSD(totalUSD);
+      document.getElementById('total-balance-ves').textContent = formatVES(totalVES);
+
+      let totalIncomeUSD = 0;
+      let totalExpenseUSD = 0;
+      let totalFeesVES = 0;
+      let needsSpentUSD = 0;
+      let wantsSpentUSD = 0;
+      let savingsSpentUSD = 0;
+
+      state.transactions.forEach(tx => {
+        const fee = Number(tx.feeAmount) || 0;
+        const baseUSD = toUSD(tx.amount, tx.currency);
+        const feeUSD = toUSD(fee, tx.currency);
+
+        if (tx.type === 'income') {
+          totalIncomeUSD += baseUSD;
+        } else {
+          totalExpenseUSD += (baseUSD + feeUSD);
+          totalFeesVES += toVES(fee, tx.currency);
+
+          const catObj = CATEGORIES.expense.find(c => c.id === tx.category);
+          const bucket = catObj ? catObj.bucket : 'needs';
+          if (bucket === 'needs') needsSpentUSD += baseUSD;
+          else if (bucket === 'wants') wantsSpentUSD += baseUSD;
+          else if (bucket === 'savings') savingsSpentUSD += baseUSD;
+
+          needsSpentUSD += feeUSD;
+        }
+      });
+
+      document.getElementById('summary-income-usd').textContent = formatUSD(totalIncomeUSD);
+      document.getElementById('summary-income-ves').textContent = formatVES(toVES(totalIncomeUSD, 'USD'));
+      document.getElementById('summary-expense-usd').textContent = formatUSD(totalExpenseUSD);
+      document.getElementById('summary-expense-ves').textContent = formatVES(toVES(totalExpenseUSD, 'USD'));
+      document.getElementById('summary-fees-note').textContent = `Comisiones bancarias: ${formatVES(totalFeesVES)}`;
+
+      document.getElementById('rule-base-income').textContent = formatUSD(totalIncomeUSD);
+
+      const needsTarget = totalIncomeUSD * 0.50;
+      const wantsTarget = totalIncomeUSD * 0.30;
+      const savingsTarget = totalIncomeUSD * 0.20;
+
+      updateRuleBar('needs', needsSpentUSD, needsTarget, false);
+      updateRuleBar('wants', wantsSpentUSD, wantsTarget, false);
+      updateRuleBar('savings', savingsSpentUSD, savingsTarget, true);
+
+      const badge = document.getElementById('financial-health-badge');
+      const advice = document.getElementById('warm-advice-text');
+
+      if (totalIncomeUSD === 0) {
+        badge.textContent = 'Esperando ingresos';
+        badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300';
+        advice.textContent = 'Registra tus ingresos bancarios para calcular automáticamente tus límites ideales del 50%, 30% y 20%.';
+      } else if (needsSpentUSD <= needsTarget && wantsSpentUSD <= wantsTarget && savingsSpentUSD >= savingsTarget * 0.8) {
+        badge.textContent = 'Salud óptima';
+        badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60';
+        advice.textContent = 'Excelente ritmo en tus cuentas bancarias: tus gastos esenciales, comisiones y gastos personales están dentro de lo planificado.';
+      } else if (needsSpentUSD > needsTarget || wantsSpentUSD > wantsTarget) {
+        badge.textContent = 'Atención presupuesto';
+        badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60';
+        advice.textContent = 'Has superado ligeramente el porcentaje sugerido en uno de tus bloques bancarios. Revisa tus próximos egresos.';
+      } else {
+        badge.textContent = 'Buen control';
+        badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/60';
+        const missingSavings = Math.max(0, savingsTarget - savingsSpentUSD);
+        advice.textContent = `Tus gastos bancarios están bajo control. Te sugerimos apartar ${formatUSD(missingSavings)} (${formatVES(toVES(missingSavings, 'USD'))}) adicionales para completar tu 20% de ahorro.`;
+      }
+    }
+
+    function updateRuleBar(prefix, spent, target, isSavings) {
+      const spentEl = document.getElementById(`${prefix}-spent`);
+      const targetEl = document.getElementById(`${prefix}-target`);
+      const barEl = document.getElementById(`${prefix}-bar`);
+      const statusEl = document.getElementById(`${prefix}-status`);
+      const percentEl = document.getElementById(`${prefix}-percent`);
+
+      spentEl.textContent = formatUSD(spent);
+      targetEl.textContent = formatUSD(target);
+
+      const rawPct = target > 0 ? (spent / target) * 100 : (spent > 0 ? 100 : 0);
+      const clampedPct = Math.min(100, Math.max(0, rawPct));
+      barEl.style.width = `${clampedPct}%`;
+      percentEl.textContent = `${Math.round(rawPct)}% ${isSavings ? 'cumplido' : 'usado'}`;
+
+      const diff = target - spent;
+      if (isSavings) {
+        if (diff <= 0 && target > 0) {
+          statusEl.textContent = `¡Meta alcanzada! +${formatUSD(Math.abs(diff))}`;
+        } else {
+          statusEl.textContent = `Falta: ${formatUSD(Math.max(0, diff))} (${formatVES(toVES(Math.max(0, diff), 'USD'))})`;
+        }
+      } else {
+        if (diff >= 0) {
+          statusEl.textContent = `Disponible: ${formatUSD(diff)} (${formatVES(toVES(diff, 'USD'))})`;
+        } else {
+          statusEl.textContent = `Excedido: ${formatUSD(Math.abs(diff))} (${formatVES(toVES(Math.abs(diff), 'USD'))})`;
+        }
+      }
+    }
+
+    function renderTransactions() {
+      const tbody = document.getElementById('transactions-list');
+      const emptyState = document.getElementById('empty-transactions');
+      const search = document.getElementById('filter-search').value.toLowerCase().trim();
+      const accFilter = document.getElementById('filter-account').value;
+      const typeFilter = document.getElementById('filter-type').value;
+
+      const filtered = state.transactions
+        .filter(tx => {
+          if (accFilter !== 'all' && tx.accountId !== accFilter) return false;
+          if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+          if (search) {
+            const catList = tx.type === 'income' ? CATEGORIES.income : CATEGORIES.expense;
+            const cat = catList.find(c => c.id === tx.category);
+            const catLabel = cat ? cat.label.toLowerCase() : '';
+            const desc = (tx.description || '').toLowerCase();
+            if (!desc.includes(search) && !catLabel.includes(search)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(tx => {
+        const account = state.accounts.find(a => a.id === tx.accountId);
+        const accountName = account ? account.name : 'Cuenta eliminada';
+        const catList = tx.type === 'income' ? CATEGORIES.income : CATEGORIES.expense;
+        const catObj = catList.find(c => c.id === tx.category);
+        const catLabel = catObj ? catObj.label : 'General';
+
+        let bucketBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Ingreso Base</span>`;
+        if (tx.type === 'expense' && catObj) {
+          if (catObj.bucket === 'needs') {
+            bucketBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">50% Necesidades</span>`;
+          } else if (catObj.bucket === 'wants') {
+            bucketBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">30% Deseos</span>`;
+          } else {
+            bucketBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">20% Ahorro</span>`;
+          }
+        }
+
+        const isIncome = tx.type === 'income';
+        const fee = Number(tx.feeAmount) || 0;
+        const totalTxAmount = isIncome ? tx.amount : (tx.amount + fee);
+        const sign = isIncome ? '+' : '-';
+        const amountColor = isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-stone-900 dark:text-white';
+        const origStr = tx.currency === 'USD' ? `${sign}${formatUSD(totalTxAmount)}` : `${sign}${formatVES(totalTxAmount)}`;
+        const eqStr = tx.currency === 'USD'
+          ? formatVES(toVES(totalTxAmount, 'USD'))
+          : formatUSD(toUSD(totalTxAmount, 'VES'));
+
+        let feeDetailHtml = '';
+        if (!isIncome && fee > 0) {
+          const feeFormatted = tx.currency === 'USD' ? formatUSD(fee) : formatVES(fee);
+          const baseFormatted = tx.currency === 'USD' ? formatUSD(tx.amount) : formatVES(tx.amount);
+          feeDetailHtml = `<span class="block text-[10px] font-medium text-rose-600 dark:text-rose-400 mt-0.5">Base: ${baseFormatted} + Com: ${feeFormatted}</span>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'block md:table-row p-4 md:p-0 hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors';
+        tr.innerHTML = `
+          <td class="hidden md:table-cell py-3.5 px-5 text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">${tx.date}</td>
+          <td class="block md:table-cell md:py-3.5 md:px-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold text-stone-900 dark:text-white text-sm truncate">${escapeHTML(tx.description)}</p>
+                <p class="text-[11px] text-stone-400">${escapeHTML(catLabel)} • <span class="md:hidden">${tx.date}</span></p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 md:hidden">
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">${escapeHTML(accountName)}</span>
+                  ${bucketBadge}
+                </div>
+              </div>
+              <div class="text-right md:hidden shrink-0">
+                <span class="font-display font-bold text-sm ${amountColor}">${origStr}</span>
+                <span class="block text-[10px] text-stone-400">${eqStr}</span>
+                ${feeDetailHtml}
+              </div>
+            </div>
+          </td>
+          <td class="hidden md:table-cell py-3.5 px-4 text-xs font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap">${escapeHTML(accountName)}</td>
+          <td class="hidden md:table-cell py-3.5 px-4 whitespace-nowrap">${bucketBadge}</td>
+          <td class="hidden md:table-cell py-3.5 px-4 text-right whitespace-nowrap">
+            <span class="font-display font-bold ${amountColor}">${origStr}</span>
+            ${feeDetailHtml}
+          </td>
+          <td class="hidden md:table-cell py-3.5 px-4 text-right text-xs text-stone-400 whitespace-nowrap">${eqStr}</td>
+          <td class="flex md:table-cell items-center justify-end mt-2 md:mt-0 md:py-3.5 md:px-5 text-right">
+            <button type="button" onclick="confirmDeleteTransaction('${tx.id}')" title="Eliminar y revertir saldo bancario" class="inline-flex items-center gap-1 px-2.5 py-1 md:p-1.5 rounded-xl text-xs md:text-stone-400 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5 md:w-4 md:h-4"></i>
+              <span class="md:hidden font-semibold">Eliminar</span>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    // ==================== APARTADO USD ====================
+    function renderUsdVault() {
+      let totalIn = 0;
+      let totalOut = 0;
+      let countIn = 0;
+      let countOut = 0;
+
+      state.usdTransactions.forEach(item => {
+        const amt = Number(item.amount) || 0;
+        if (item.type === 'income') {
+          totalIn += amt;
+          countIn++;
+        } else {
+          totalOut += amt;
+          countOut++;
+        }
+      });
+
+      const netBalance = totalIn - totalOut;
+
+      document.getElementById('usd-vault-balance').textContent = formatUSD(netBalance);
+      document.getElementById('usd-vault-ves-ref').textContent = `Ref. BCV: ${formatVES(toVES(netBalance, 'USD'))}`;
+      document.getElementById('usd-vault-total-in').textContent = formatUSD(totalIn);
+      document.getElementById('usd-vault-in-count').textContent = `${countIn} ${countIn === 1 ? 'ingreso' : 'ingresos'}`;
+      document.getElementById('usd-vault-total-out').textContent = formatUSD(totalOut);
+      document.getElementById('usd-vault-out-count').textContent = `${countOut} ${countOut === 1 ? 'egreso' : 'egresos'}`;
+
+      const homeQuickUsd = document.getElementById('home-quick-usd');
+      if (homeQuickUsd) homeQuickUsd.textContent = formatUSD(netBalance);
+
+      const tbody = document.getElementById('usd-transactions-list');
+      const emptyState = document.getElementById('empty-usd-transactions');
+      const search = document.getElementById('usd-filter-search').value.toLowerCase().trim();
+      const typeFilter = document.getElementById('usd-filter-type').value;
+
+      const filtered = state.usdTransactions
+        .filter(item => {
+          if (typeFilter !== 'all' && item.type !== typeFilter) return false;
+          if (search) {
+            const desc = (item.description || '').toLowerCase();
+            const cat = (item.category || '').toLowerCase();
+            const method = (item.method || '').toLowerCase();
+            if (!desc.includes(search) && !cat.includes(search) && !method.includes(search)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(item => {
+        const isIncome = item.type === 'income';
+        const sign = isIncome ? '+' : '-';
+        const amountClass = isIncome
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : 'text-rose-600 dark:text-rose-400';
+
+        const tr = document.createElement('tr');
+        tr.className = 'block md:table-row p-4 md:p-0 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors';
+        tr.innerHTML = `
+          <td class="hidden md:table-cell py-3 px-5 text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">${item.date}</td>
+          <td class="block md:table-cell md:py-3 md:px-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold text-stone-900 dark:text-white text-sm truncate">${escapeHTML(item.description)}</p>
+                <p class="text-[11px] text-stone-400">${escapeHTML(item.category || 'General')} • <span class="md:hidden">${item.date}</span></p>
+                <span class="inline-block md:hidden mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">${escapeHTML(item.method || 'Efectivo USD')}</span>
+              </div>
+              <div class="text-right md:hidden shrink-0">
+                <span class="font-display font-bold text-sm ${amountClass}">${sign}${formatUSD(item.amount)}</span>
+                <span class="block text-[10px] text-stone-400">≈ ${formatVES(toVES(item.amount, 'USD'))}</span>
+              </div>
+            </div>
+          </td>
+          <td class="hidden md:table-cell py-3 px-4 whitespace-nowrap">
+            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">${escapeHTML(item.method || 'Efectivo USD')}</span>
+          </td>
+          <td class="hidden md:table-cell py-3 px-4 text-right whitespace-nowrap">
+            <span class="font-display font-bold ${amountClass}">${sign}${formatUSD(item.amount)}</span>
+            <span class="block text-[10px] text-stone-400">≈ ${formatVES(toVES(item.amount, 'USD'))}</span>
+          </td>
+          <td class="flex md:table-cell items-center justify-end mt-2 md:mt-0 md:py-3 md:px-5 text-right">
+            <button type="button" onclick="confirmDeleteUsdTransaction('${item.id}')" title="Eliminar movimiento USD" class="inline-flex items-center gap-1 px-2.5 py-1 md:p-1.5 rounded-xl text-xs md:text-stone-400 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5 md:w-4 md:h-4"></i>
+              <span class="md:hidden font-semibold">Eliminar</span>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    // ==================== TARJETAS DE CRÉDITO ====================
+    function renderCreditCards() {
+      const grid = document.getElementById('credit-cards-grid');
+      const filterSelect = document.getElementById('cc-filter-card');
+      const currentFilter = filterSelect.value;
+
+      grid.innerHTML = '';
+      filterSelect.innerHTML = '<option value="all">Todas las tarjetas</option>';
+
+      let totalLimitUSD = 0;
+      let totalUsedUSD = 0;
+
+      state.creditCards.forEach(cc => {
+        const limit = Math.max(0, Number(cc.creditLimit) || 0);
+        const used = Math.max(0, Number(cc.usedBalance) || 0);
+        const available = Math.max(0, limit - used);
+
+        totalLimitUSD += toUSD(limit, cc.currency);
+        totalUsedUSD += toUSD(used, cc.currency);
+
+        const opt = document.createElement('option');
+        opt.value = cc.id;
+        opt.textContent = `${cc.name} (${cc.currency})`;
+        filterSelect.appendChild(opt);
+
+        const theme = COLOR_MAP[cc.color] || COLOR_MAP.emerald;
+        const pct = limit > 0 ? Math.min(100, Math.max(0, (used / limit) * 100)) : 0;
+
+        const fmtLimit = cc.currency === 'USD' ? formatUSD(limit) : formatVES(limit);
+        const fmtUsed = cc.currency === 'USD' ? formatUSD(used) : formatVES(used);
+        const fmtAvail = cc.currency === 'USD' ? formatUSD(available) : formatVES(available);
+        const eqAvail = cc.currency === 'USD'
+          ? `≈ ${formatVES(toVES(available, 'USD'))}`
+          : `≈ ${formatUSD(toUSD(available, 'VES'))}`;
+
+        const datesParts = [];
+        if (cc.cutoffDay) datesParts.push(`Corte: día ${cc.cutoffDay}`);
+        if (cc.dueDay) datesParts.push(`Pago: día ${cc.dueDay}`);
+        const datesText = datesParts.length > 0 ? datesParts.join(' • ') : 'Fechas no configuradas';
+
+        const cardEl = document.createElement('div');
+        cardEl.className = 'bg-white dark:bg-stone-900 rounded-3xl p-4 sm:p-5 border border-stone-200/80 dark:border-stone-800 shadow-2xs flex flex-col justify-between space-y-4';
+        cardEl.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-3 h-3 rounded-full ${theme.bg} shrink-0"></span>
+                <div class="min-w-0">
+                  <h3 class="font-display font-bold text-sm text-stone-900 dark:text-white truncate">${escapeHTML(cc.name)}</h3>
+                  <p class="text-[11px] text-stone-400 truncate">${escapeHTML(datesText)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${theme.soft} ${theme.text}">${cc.currency}</span>
+                <button type="button" onclick="openCreditCardModal('${cc.id}')" title="Editar tarjeta" class="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="confirmDeleteCreditCard('${cc.id}')" title="Eliminar tarjeta" class="p-1.5 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-stone-100 dark:border-stone-800">
+              <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-stone-400">Saldo Utilizado</span>
+                <span class="font-display font-extrabold text-base text-rose-600 dark:text-rose-400">${fmtUsed}</span>
+              </div>
+              <div class="text-right">
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-stone-400">Disponible</span>
+                <span class="font-display font-extrabold text-base text-emerald-600 dark:text-emerald-400">${fmtAvail}</span>
+                <span class="block text-[10px] text-stone-400">${eqAvail}</span>
+              </div>
+            </div>
+
+            <div class="mt-3 space-y-1">
+              <div class="flex justify-between text-[11px] text-stone-500 dark:text-stone-400">
+                <span>Límite: <strong class="text-stone-700 dark:text-stone-200">${fmtLimit}</strong></span>
+                <span class="font-semibold">${Math.round(pct)}% usado</span>
+              </div>
+              <div class="w-full h-2 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                <div class="h-full ${pct >= 80 ? 'bg-rose-500' : pct >= 35 ? 'bg-amber-500' : 'bg-teal-600'} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="openCcTxModal('charge', null, '${cc.id}')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 transition-colors flex items-center justify-center gap-1 active:scale-95">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Consumo</span>
+            </button>
+            <button type="button" onclick="openCcTxModal('payment', null, '${cc.id}')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 transition-colors flex items-center justify-center gap-1 active:scale-95">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              <span>Abonar</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(cardEl);
+      });
+
+      filterSelect.value = currentFilter;
+
+      if (state.creditCards.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white dark:bg-stone-900 rounded-3xl p-7 border border-dashed border-teal-300 dark:border-teal-800 text-center">
+            <p class="text-sm font-semibold text-stone-700 dark:text-stone-300">Aún no tienes tarjetas de crédito registradas</p>
+            <button type="button" onclick="openCreditCardModal()" class="mt-3 px-4 py-2 rounded-2xl bg-teal-700 text-white text-xs font-bold">Agregar mi primera tarjeta</button>
+          </div>
+        `;
+      }
+
+      const totalAvailUSD = Math.max(0, totalLimitUSD - totalUsedUSD);
+      const utilPct = totalLimitUSD > 0 ? Math.min(100, Math.max(0, (totalUsedUSD / totalLimitUSD) * 100)) : 0;
+
+      document.getElementById('cc-summary-limit-usd').textContent = formatUSD(totalLimitUSD);
+      document.getElementById('cc-summary-limit-ves').textContent = formatVES(toVES(totalLimitUSD, 'USD'));
+      document.getElementById('cc-summary-used-usd').textContent = formatUSD(totalUsedUSD);
+      document.getElementById('cc-summary-used-ves').textContent = formatVES(toVES(totalUsedUSD, 'USD'));
+      document.getElementById('cc-summary-available-usd').textContent = formatUSD(totalAvailUSD);
+      document.getElementById('cc-summary-available-ves').textContent = formatVES(toVES(totalAvailUSD, 'USD'));
+      document.getElementById('cc-utilization-pct').textContent = `${Math.round(utilPct)}%`;
+      document.getElementById('cc-utilization-bar').style.width = `${utilPct}%`;
+      document.getElementById('cc-cards-count-label').textContent = `${state.creditCards.length} ${state.creditCards.length === 1 ? 'tarjeta activa' : 'tarjetas activas'}`;
+      document.getElementById('cc-utilization-hint').textContent = utilPct > 50 ? 'Uso elevado' : 'Línea saludable';
+
+      const homeDebt = document.getElementById('home-quick-cc-debt');
+      const homeAvail = document.getElementById('home-quick-cc-avail');
+      if (homeDebt) homeDebt.textContent = formatUSD(totalUsedUSD);
+      if (homeAvail) homeAvail.textContent = `Disp: ${formatUSD(totalAvailUSD)}`;
+    }
+
+    function renderCcTransactions() {
+      const tbody = document.getElementById('cc-transactions-list');
+      const emptyState = document.getElementById('empty-cc-transactions');
+      const search = document.getElementById('cc-filter-search').value.toLowerCase().trim();
+      const cardFilter = document.getElementById('cc-filter-card').value;
+      const typeFilter = document.getElementById('cc-filter-type').value;
+
+      const filtered = state.creditCardTransactions
+        .filter(tx => {
+          if (cardFilter !== 'all' && tx.cardId !== cardFilter) return false;
+          if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+          if (search) {
+            const desc = (tx.description || '').toLowerCase();
+            const cat = (tx.category || '').toLowerCase();
+            const src = (tx.source || '').toLowerCase();
+            if (!desc.includes(search) && !cat.includes(search) && !src.includes(search)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(tx => {
+        const card = state.creditCards.find(c => c.id === tx.cardId);
+        const cardName = card ? card.name : 'Tarjeta eliminada';
+        const isCharge = tx.type === 'charge';
+
+        const typeBadge = isCharge
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">Consumo (+Deuda)</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Abono (-Deuda)</span>`;
+
+        const sign = isCharge ? '+' : '-';
+        const amountColor = isCharge ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400';
+        const origStr = tx.currency === 'USD' ? `${sign}${formatUSD(tx.amount)}` : `${sign}${formatVES(tx.amount)}`;
+        const eqStr = tx.currency === 'USD'
+          ? formatVES(toVES(tx.amount, 'USD'))
+          : formatUSD(toUSD(tx.amount, 'VES'));
+
+        const tr = document.createElement('tr');
+        tr.className = 'block md:table-row p-4 md:p-0 hover:bg-teal-50/30 dark:hover:bg-teal-950/20 transition-colors';
+        tr.innerHTML = `
+          <td class="hidden md:table-cell py-3.5 px-5 text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">${tx.date}</td>
+          <td class="block md:table-cell md:py-3.5 md:px-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold text-stone-900 dark:text-white text-sm truncate">${escapeHTML(tx.description)}</p>
+                <p class="text-[11px] text-stone-400">${escapeHTML(tx.category || 'General')} • <span class="md:hidden">${tx.date}</span></p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 md:hidden">
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">${escapeHTML(cardName)}</span>
+                  ${typeBadge}
+                </div>
+              </div>
+              <div class="text-right md:hidden shrink-0">
+                <span class="font-display font-bold text-sm ${amountColor}">${origStr}</span>
+                <span class="block text-[10px] text-stone-400">${eqStr}</span>
+              </div>
+            </div>
+          </td>
+          <td class="hidden md:table-cell py-3.5 px-4 text-xs font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap">${escapeHTML(cardName)}</td>
+          <td class="hidden md:table-cell py-3.5 px-4 whitespace-nowrap">
+            ${typeBadge}
+            ${tx.source ? `<span class="block text-[10px] text-stone-400 mt-0.5">${escapeHTML(tx.source)}</span>` : ''}
+          </td>
+          <td class="hidden md:table-cell py-3.5 px-4 text-right whitespace-nowrap">
+            <span class="font-display font-bold ${amountColor}">${origStr}</span>
+          </td>
+          <td class="hidden md:table-cell py-3.5 px-4 text-right text-xs text-stone-400 whitespace-nowrap">${eqStr}</td>
+          <td class="flex md:table-cell items-center justify-end mt-2 md:mt-0 md:py-3.5 md:px-5 text-right">
+            <button type="button" onclick="confirmDeleteCcTransaction('${tx.id}')" title="Eliminar y revertir saldo de tarjeta" class="inline-flex items-center gap-1 px-2.5 py-1 md:p-1.5 rounded-xl text-xs md:text-stone-400 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5 md:w-4 md:h-4"></i>
+              <span class="md:hidden font-semibold">Eliminar</span>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    // ==================== CUENTAS BANCARIAS ====================
+    function openAccountModal(accountId = null) {
+      const title = document.getElementById('acc-modal-title');
+      if (accountId) {
+        const acc = state.accounts.find(a => a.id === accountId);
+        if (!acc) return;
+        title.textContent = 'Editar Banco / Cuenta';
+        document.getElementById('acc-id').value = acc.id;
+        document.getElementById('acc-name').value = acc.name;
+        document.getElementById('acc-currency').value = acc.currency;
+        document.getElementById('acc-balance').value = acc.balance;
+        selectAccColor(acc.color || 'emerald');
+      } else {
+        title.textContent = 'Agregar Banco / Cuenta';
+        document.getElementById('acc-id').value = '';
+        document.getElementById('acc-name').value = '';
+        document.getElementById('acc-currency').value = 'VES';
+        document.getElementById('acc-balance').value = '';
+        selectAccColor('emerald');
+      }
+      openModal('modal-account');
+    }
+
+    function selectAccColor(color) {
+      document.getElementById('acc-color').value = color;
+      document.querySelectorAll('#acc-color-picker button').forEach(btn => {
+        if (btn.dataset.color === color) {
+          btn.classList.add('ring-2', 'ring-offset-2', 'ring-stone-800', 'dark:ring-white', 'dark:ring-offset-stone-900');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-2', 'ring-stone-800', 'dark:ring-white', 'dark:ring-offset-stone-900');
+        }
+      });
+    }
+
+    function saveAccount(e) {
+      e.preventDefault();
+      const id = document.getElementById('acc-id').value;
+      const name = document.getElementById('acc-name').value.trim();
+      const currency = document.getElementById('acc-currency').value;
+      const balance = parseFloat(document.getElementById('acc-balance').value) || 0;
+      const color = document.getElementById('acc-color').value;
+
+      if (id) {
+        const acc = state.accounts.find(a => a.id === id);
+        if (acc) {
+          acc.name = name;
+          acc.currency = currency;
+          acc.balance = Number(balance.toFixed(2));
+          acc.color = color;
+        }
+        showToast('Cuenta bancaria actualizada', 'success');
+      } else {
+        state.accounts.push({
+          id: 'acc_' + Date.now(),
+          name,
+          currency,
+          balance: Number(balance.toFixed(2)),
+          color
+        });
+        showToast('Nueva cuenta bancaria agregada', 'success');
+      }
+
+      persistState();
+      closeModal('modal-account');
+      renderAll();
+    }
+
+    function confirmDeleteAccount(accountId) {
+      openConfirm(
+        'Eliminar cuenta bancaria',
+        '¿Deseas eliminar esta cuenta? Los movimientos históricos permanecerán registrados.',
+        () => {
+          state.accounts = state.accounts.filter(a => a.id !== accountId);
+          persistState();
+          renderAll();
+          showToast('Cuenta eliminada', 'info');
+        }
+      );
+    }
+
+    // ==================== MOVIMIENTOS BANCARIOS ====================
+    function openTransactionModal(defaultType = 'expense', prefillAmount = null) {
+      if (state.accounts.length === 0) {
+        showToast('Primero agrega un banco o cuenta para registrar movimientos.', 'warning');
+        openAccountModal();
+        return;
+      }
+
+      const accSelect = document.getElementById('tx-account');
+      accSelect.innerHTML = '';
+      state.accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = acc.id;
+        opt.textContent = `${acc.name} (${acc.currency})`;
+        accSelect.appendChild(opt);
+      });
+
+      document.getElementById('tx-amount').value = prefillAmount !== null ? prefillAmount : '';
+      document.getElementById('tx-description').value = '';
+      document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('tx-bank-fee-type').value = 'none';
+      document.getElementById('tx-custom-fee-amount').value = '';
+      document.getElementById('tx-custom-fee-box').classList.add('hidden');
+
+      setTxType(defaultType);
+      onTxAccountChange();
+      openModal('modal-transaction');
+    }
+
+    function setTxType(type) {
+      document.getElementById('tx-type').value = type;
+      const btnInc = document.getElementById('btn-type-income');
+      const btnExp = document.getElementById('btn-type-expense');
+      const catSelect = document.getElementById('tx-category');
+      const feeWrapper = document.getElementById('tx-fee-wrapper');
+
+      if (type === 'income') {
+        btnInc.className = 'py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition-all';
+        btnExp.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 dark:text-stone-400 transition-all';
+        feeWrapper.classList.add('hidden');
+      } else {
+        btnExp.className = 'py-2.5 rounded-xl text-xs font-bold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-xs transition-all';
+        btnInc.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 dark:text-stone-400 transition-all';
+        feeWrapper.classList.remove('hidden');
+      }
+
+      catSelect.innerHTML = '';
+      CATEGORIES[type].forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat.id;
+        opt.textContent = cat.bucketLabel ? `${cat.label} • ${cat.bucketLabel}` : cat.label;
+        catSelect.appendChild(opt);
+      });
+
+      updateTxPreviewConversion();
+    }
+
+    function onTxAccountChange() {
+      const accId = document.getElementById('tx-account').value;
+      const acc = state.accounts.find(a => a.id === accId);
+      if (acc) {
+        document.getElementById('tx-currency').value = acc.currency;
+      }
+      updateTxPreviewConversion();
+    }
+
+    function onBankFeeTypeChange() {
+      const feeType = document.getElementById('tx-bank-fee-type').value;
+      const currency = document.getElementById('tx-currency').value;
+      const customBox = document.getElementById('tx-custom-fee-box');
+      const customCurrLabel = document.getElementById('tx-custom-fee-curr');
+
+      customCurrLabel.textContent = currency === 'USD' ? '$ USD' : 'Bs.';
+      if (feeType === 'custom') {
+        customBox.classList.remove('hidden');
+      } else {
+        customBox.classList.add('hidden');
+      }
+
+      const catSelect = document.getElementById('tx-category');
+      if (feeType !== 'none' && document.getElementById('tx-type').value === 'expense') {
+        const currentAmount = parseFloat(document.getElementById('tx-amount').value) || 0;
+        if (currentAmount === 0 && catSelect.querySelector('option[value="bank_fees"]')) {
+          catSelect.value = 'bank_fees';
+        }
+      }
+
+      updateTxPreviewConversion();
+    }
+
+    function updateTxPreviewConversion() {
+      const amount = parseFloat(document.getElementById('tx-amount').value) || 0;
+      const currency = document.getElementById('tx-currency').value;
+      const type = document.getElementById('tx-type').value;
+      const feeType = document.getElementById('tx-bank-fee-type').value;
+      const customFeeVal = parseFloat(document.getElementById('tx-custom-fee-amount').value) || 0;
+
+      const hint = document.getElementById('tx-conversion-hint');
+      const feeBadge = document.getElementById('tx-fee-badge');
+      const totalRow = document.getElementById('tx-total-with-fee-row');
+      const totalVal = document.getElementById('tx-total-with-fee-val');
+
+      const fee = type === 'expense' ? calculateBankFee(amount, currency, feeType, customFeeVal) : 0;
+      const totalDebited = amount + fee;
+
+      if (currency === 'USD') {
+        hint.textContent = `Equivalente: ${formatVES(toVES(totalDebited, 'USD'))}`;
+      } else {
+        hint.textContent = `Equivalente: ${formatUSD(toUSD(totalDebited, 'VES'))}`;
+      }
+
+      if (type === 'expense') {
+        const feeFormatted = currency === 'USD' ? formatUSD(fee) : formatVES(fee);
+        feeBadge.textContent = fee > 0 ? `+ ${feeFormatted}` : (currency === 'USD' ? '$0.00' : 'Bs. 0,00');
+
+        if (fee > 0) {
+          totalRow.classList.remove('hidden');
+          totalVal.textContent = currency === 'USD' ? formatUSD(totalDebited) : formatVES(totalDebited);
+        } else {
+          totalRow.classList.add('hidden');
+        }
+      } else {
+        totalRow.classList.add('hidden');
+      }
+    }
+
+    function saveTransaction(e) {
+      e.preventDefault();
+      const type = document.getElementById('tx-type').value;
+      const accountId = document.getElementById('tx-account').value;
+      const currency = document.getElementById('tx-currency').value;
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      const feeType = type === 'expense' ? document.getElementById('tx-bank-fee-type').value : 'none';
+      const customFeeVal = parseFloat(document.getElementById('tx-custom-fee-amount').value) || 0;
+      const feeAmount = type === 'expense' ? calculateBankFee(amount, currency, feeType, customFeeVal) : 0;
+      const category = document.getElementById('tx-category').value;
+      const description = document.getElementById('tx-description').value.trim();
+      const date = document.getElementById('tx-date').value;
+
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Ingresa un monto válido mayor a 0', 'error');
+        return;
+      }
+
+      const account = state.accounts.find(a => a.id === accountId);
+      if (!account) return;
+
+      const totalAmountInTxCurrency = amount + feeAmount;
+      let deltaInAccCurrency = totalAmountInTxCurrency;
+      if (account.currency !== currency) {
+        deltaInAccCurrency = account.currency === 'USD'
+          ? toUSD(totalAmountInTxCurrency, 'VES')
+          : toVES(totalAmountInTxCurrency, 'USD');
+      }
+
+      if (type === 'income') {
+        account.balance = Number(((Number(account.balance) || 0) + deltaInAccCurrency).toFixed(2));
+      } else {
+        account.balance = Number(((Number(account.balance) || 0) - deltaInAccCurrency).toFixed(2));
+      }
+
+      state.transactions.push({
+        id: 'tx_' + Date.now(),
+        type,
+        accountId,
+        currency,
+        amount: Number(amount.toFixed(2)),
+        feeAmount: Number(feeAmount.toFixed(2)),
+        feeType,
+        category,
+        description,
+        date
+      });
+
+      persistState();
+      closeModal('modal-transaction');
+      renderAll();
+      showToast(
+        type === 'income'
+          ? 'Ingreso bancario registrado y saldo actualizado'
+          : (feeAmount > 0 ? `Egreso + comisión (${currency === 'USD' ? formatUSD(feeAmount) : formatVES(feeAmount)}) descontados` : 'Egreso bancario registrado y saldo actualizado'),
+        'success'
+      );
+    }
+
+    function confirmDeleteTransaction(txId) {
+      openConfirm(
+        'Eliminar movimiento bancario',
+        'Se eliminará el registro y se revertirá su efecto (incluida comisión si aplicaba) sobre el saldo bancario.',
+        () => {
+          const idx = state.transactions.findIndex(t => t.id === txId);
+          if (idx === -1) return;
+          const tx = state.transactions[idx];
+          const acc = state.accounts.find(a => a.id === tx.accountId);
+
+          if (acc) {
+            const totalTx = (Number(tx.amount) || 0) + (Number(tx.feeAmount) || 0);
+            let delta = totalTx;
+            if (acc.currency !== tx.currency) {
+              delta = acc.currency === 'USD' ? toUSD(totalTx, 'VES') : toVES(totalTx, 'USD');
+            }
+            if (tx.type === 'income') {
+              acc.balance = Number(((Number(acc.balance) || 0) - delta).toFixed(2));
+            } else {
+              acc.balance = Number(((Number(acc.balance) || 0) + delta).toFixed(2));
+            }
+          }
+
+          state.transactions.splice(idx, 1);
+          persistState();
+          renderAll();
+          showToast('Movimiento eliminado y saldo revertido', 'info');
+        }
+      );
+    }
+
+    // ==================== APARTADO DÓLARES ====================
+    function openUsdModal(defaultType = 'income', prefillAmount = null) {
+      document.getElementById('usd-tx-amount').value = prefillAmount !== null ? prefillAmount : '';
+      document.getElementById('usd-tx-method').value = 'Efectivo USD';
+      document.getElementById('usd-tx-description').value = '';
+      document.getElementById('usd-tx-date').value = new Date().toISOString().split('T')[0];
+
+      setUsdTxType(defaultType);
+      openModal('modal-usd-vault');
+    }
+
+    function setUsdTxType(type) {
+      document.getElementById('usd-tx-type').value = type;
+      const btnInc = document.getElementById('btn-usd-type-income');
+      const btnExp = document.getElementById('btn-usd-type-expense');
+      const title = document.getElementById('usd-modal-title');
+      const catSelect = document.getElementById('usd-tx-category');
+
+      if (type === 'income') {
+        btnInc.className = 'py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition-all';
+        btnExp.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 dark:text-stone-400 transition-all';
+        title.textContent = 'Nuevo Ingreso en Apartado USD';
+      } else {
+        btnExp.className = 'py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-xs transition-all';
+        btnInc.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 dark:text-stone-400 transition-all';
+        title.textContent = 'Nuevo Egreso en Apartado USD';
+      }
+
+      catSelect.innerHTML = '';
+      USD_VAULT_CATEGORIES[type].forEach(label => {
+        const opt = document.createElement('option');
+        opt.value = label;
+        opt.textContent = label;
+        catSelect.appendChild(opt);
+      });
+
+      updateUsdTxPreview();
+    }
+
+    function updateUsdTxPreview() {
+      const amt = parseFloat(document.getElementById('usd-tx-amount').value) || 0;
+      document.getElementById('usd-tx-ves-hint').textContent = `Ref. BCV: ${formatVES(toVES(amt, 'USD'))}`;
+    }
+
+    function saveUsdVaultTransaction(e) {
+      e.preventDefault();
+      const type = document.getElementById('usd-tx-type').value;
+      const amount = parseFloat(document.getElementById('usd-tx-amount').value);
+      const method = document.getElementById('usd-tx-method').value;
+      const category = document.getElementById('usd-tx-category').value;
+      const description = document.getElementById('usd-tx-description').value.trim();
+      const date = document.getElementById('usd-tx-date').value;
+
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Ingresa un monto en dólares válido mayor a 0.', 'error');
+        return;
+      }
+
+      state.usdTransactions.push({
+        id: 'usd_' + Date.now(),
+        type,
+        amount: Number(amount.toFixed(2)),
+        method,
+        category,
+        description,
+        date
+      });
+
+      persistState();
+      closeModal('modal-usd-vault');
+      renderAll();
+      showToast(
+        type === 'income'
+          ? `Ingreso de ${formatUSD(amount)} guardado en Apartado USD`
+          : `Egreso de ${formatUSD(amount)} guardado en Apartado USD`,
+        'success'
+      );
+    }
+
+    function confirmDeleteUsdTransaction(usdId) {
+      openConfirm(
+        'Eliminar movimiento del Apartado USD',
+        '¿Deseas eliminar este registro del apartado en dólares? Esto no afecta tus cuentas bancarias.',
+        () => {
+          state.usdTransactions = state.usdTransactions.filter(u => u.id !== usdId);
+          persistState();
+          renderAll();
+          showToast('Movimiento del Apartado USD eliminado', 'info');
+        }
+      );
+    }
+
+    // ==================== TARJETAS DE CRÉDITO (MODALES Y LÓGICA) ====================
+    function openCreditCardModal(cardId = null) {
+      const title = document.getElementById('cc-modal-title');
+      if (cardId) {
+        const cc = state.creditCards.find(c => c.id === cardId);
+        if (!cc) return;
+        title.textContent = 'Editar Tarjeta de Crédito';
+        document.getElementById('cc-id').value = cc.id;
+        document.getElementById('cc-name').value = cc.name;
+        document.getElementById('cc-currency').value = cc.currency;
+        document.getElementById('cc-limit').value = cc.creditLimit;
+        document.getElementById('cc-used').value = cc.usedBalance;
+        document.getElementById('cc-cutoff-day').value = cc.cutoffDay || '';
+        document.getElementById('cc-due-day').value = cc.dueDay || '';
+        selectCcColor(cc.color || 'emerald');
+      } else {
+        title.textContent = 'Agregar Tarjeta de Crédito';
+        document.getElementById('cc-id').value = '';
+        document.getElementById('cc-name').value = '';
+        document.getElementById('cc-currency').value = 'USD';
+        document.getElementById('cc-limit').value = '';
+        document.getElementById('cc-used').value = '0';
+        document.getElementById('cc-cutoff-day').value = '';
+        document.getElementById('cc-due-day').value = '';
+        selectCcColor('emerald');
+      }
+      openModal('modal-credit-card');
+    }
+
+    function selectCcColor(color) {
+      document.getElementById('cc-color').value = color;
+      document.querySelectorAll('#cc-color-picker button').forEach(btn => {
+        if (btn.dataset.color === color) {
+          btn.classList.add('ring-2', 'ring-offset-2', 'ring-stone-800', 'dark:ring-white', 'dark:ring-offset-stone-900');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-2', 'ring-stone-800', 'dark:ring-white', 'dark:ring-offset-stone-900');
+        }
+      });
+    }
+
+    function saveCreditCard(e) {
+      e.preventDefault();
+      const id = document.getElementById('cc-id').value;
+      const name = document.getElementById('cc-name').value.trim();
+      const currency = document.getElementById('cc-currency').value;
+      const creditLimit = parseFloat(document.getElementById('cc-limit').value) || 0;
+      const usedBalance = Math.max(0, parseFloat(document.getElementById('cc-used').value) || 0);
+      const cutoffRaw = parseInt(document.getElementById('cc-cutoff-day').value, 10);
+      const dueRaw = parseInt(document.getElementById('cc-due-day').value, 10);
+      const cutoffDay = (!isNaN(cutoffRaw) && cutoffRaw >= 1 && cutoffRaw <= 31) ? cutoffRaw : null;
+      const dueDay = (!isNaN(dueRaw) && dueRaw >= 1 && dueRaw <= 31) ? dueRaw : null;
+      const color = document.getElementById('cc-color').value;
+
+      if (creditLimit <= 0) {
+        showToast('Ingresa un límite de crédito mayor a 0.', 'error');
+        return;
+      }
+
+      if (id) {
+        const cc = state.creditCards.find(c => c.id === id);
+        if (cc) {
+          cc.name = name;
+          cc.currency = currency;
+          cc.creditLimit = Number(creditLimit.toFixed(2));
+          cc.usedBalance = Number(usedBalance.toFixed(2));
+          cc.cutoffDay = cutoffDay;
+          cc.dueDay = dueDay;
+          cc.color = color;
+        }
+        showToast('Tarjeta de crédito actualizada', 'success');
+      } else {
+        state.creditCards.push({
+          id: 'cc_' + Date.now(),
+          name,
+          currency,
+          creditLimit: Number(creditLimit.toFixed(2)),
+          usedBalance: Number(usedBalance.toFixed(2)),
+          cutoffDay,
+          dueDay,
+          color
+        });
+        showToast('Nueva tarjeta de crédito agregada', 'success');
+      }
+
+      persistState();
+      closeModal('modal-credit-card');
+      renderAll();
+    }
+
+    function confirmDeleteCreditCard(cardId) {
+      openConfirm(
+        'Eliminar tarjeta de crédito',
+        '¿Deseas eliminar esta tarjeta de crédito? Sus movimientos históricos permanecerán en la tabla.',
+        () => {
+          state.creditCards = state.creditCards.filter(c => c.id !== cardId);
+          persistState();
+          renderAll();
+          showToast('Tarjeta de crédito eliminada', 'info');
+        }
+      );
+    }
+
+    function openCcTxModal(defaultType = 'charge', prefillAmount = null, preselectedCardId = null) {
+      if (state.creditCards.length === 0) {
+        showToast('Primero agrega al menos una tarjeta de crédito.', 'warning');
+        openCreditCardModal();
+        return;
+      }
+
+      const cardSelect = document.getElementById('cc-tx-card');
+      cardSelect.innerHTML = '';
+      state.creditCards.forEach(cc => {
+        const opt = document.createElement('option');
+        opt.value = cc.id;
+        opt.textContent = `${cc.name} (${cc.currency})`;
+        cardSelect.appendChild(opt);
+      });
+
+      if (preselectedCardId && state.creditCards.some(c => c.id === preselectedCardId)) {
+        cardSelect.value = preselectedCardId;
+      }
+
+      document.getElementById('cc-tx-amount').value = prefillAmount !== null ? prefillAmount : '';
+      document.getElementById('cc-tx-description').value = '';
+      document.getElementById('cc-tx-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('cc-tx-source').value = 'Registro Independiente';
+
+      setCcTxType(defaultType);
+      onCcTxCardChange();
+      openModal('modal-cc-tx');
+    }
+
+    function setCcTxType(type) {
+      document.getElementById('cc-tx-type').value = type;
+      const btnCharge = document.getElementById('btn-cc-type-charge');
+      const btnPayment = document.getElementById('btn-cc-type-payment');
+      const title = document.getElementById('cc-tx-modal-title');
+
+      if (type === 'charge') {
+        btnCharge.className = 'py-2.5 rounded-xl text-xs font-bold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-xs transition-all';
+        btnPayment.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 dark:text-stone-400 transition-all';
+        title.textContent = 'Registrar Consumo / Cargo en Tarjeta';
+      } else {
+        btnPayment.className = 'py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs transition-all';
+        btnCharge.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 dark:text-stone-400 transition-all';
+        title.textContent = 'Registrar Abono / Pago a Tarjeta';
+      }
+
+      const catSelect = document.getElementById('cc-tx-category');
+      catSelect.innerHTML = '';
+      CC_CATEGORIES[type].forEach(catLabel => {
+        const opt = document.createElement('option');
+        opt.value = catLabel;
+        opt.textContent = catLabel;
+        catSelect.appendChild(opt);
+      });
+
+      updateCcTxPreview();
+    }
+
+    function onCcTxCardChange() {
+      const cardId = document.getElementById('cc-tx-card').value;
+      const cc = state.creditCards.find(c => c.id === cardId);
+      if (cc) {
+        document.getElementById('cc-tx-currency').value = cc.currency;
+      }
+      updateCcTxPreview();
+    }
+
+    function updateCcTxPreview() {
+      const amount = parseFloat(document.getElementById('cc-tx-amount').value) || 0;
+      const currency = document.getElementById('cc-tx-currency').value;
+      const hint = document.getElementById('cc-tx-conversion-hint');
+
+      if (currency === 'USD') {
+        hint.textContent = `Equivalente BCV: ${formatVES(toVES(amount, 'USD'))}`;
+      } else {
+        hint.textContent = `Equivalente BCV: ${formatUSD(toUSD(amount, 'VES'))}`;
+      }
+    }
+
+    function saveCcTransaction(e) {
+      e.preventDefault();
+      const type = document.getElementById('cc-tx-type').value;
+      const cardId = document.getElementById('cc-tx-card').value;
+      const currency = document.getElementById('cc-tx-currency').value;
+      const amount = parseFloat(document.getElementById('cc-tx-amount').value);
+      const category = document.getElementById('cc-tx-category').value;
+      const source = document.getElementById('cc-tx-source').value;
+      const description = document.getElementById('cc-tx-description').value.trim();
+      const date = document.getElementById('cc-tx-date').value;
+
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Ingresa un monto válido mayor a 0.', 'error');
+        return;
+      }
+
+      const cc = state.creditCards.find(c => c.id === cardId);
+      if (!cc) return;
+
+      let deltaInCardCurrency = amount;
+      if (cc.currency !== currency) {
+        deltaInCardCurrency = cc.currency === 'USD'
+          ? toUSD(amount, 'VES')
+          : toVES(amount, 'USD');
+      }
+
+      if (type === 'charge') {
+        cc.usedBalance = Number(((Number(cc.usedBalance) || 0) + deltaInCardCurrency).toFixed(2));
+      } else {
+        cc.usedBalance = Number(Math.max(0, (Number(cc.usedBalance) || 0) - deltaInCardCurrency).toFixed(2));
+      }
+
+      state.creditCardTransactions.push({
+        id: 'cctx_' + Date.now(),
+        type,
+        cardId,
+        currency,
+        amount: Number(amount.toFixed(2)),
+        category,
+        source,
+        description,
+        date
+      });
+
+      persistState();
+      closeModal('modal-cc-tx');
+      renderAll();
+      showToast(
+        type === 'charge'
+          ? `Consumo registrado en ${cc.name}`
+          : `Abono aplicado a ${cc.name}`,
+        'success'
+      );
+    }
+
+    function confirmDeleteCcTransaction(txId) {
+      openConfirm(
+        'Eliminar movimiento de tarjeta',
+        'Se eliminará este registro y se revertirá su efecto sobre el saldo utilizado de la tarjeta.',
+        () => {
+          const idx = state.creditCardTransactions.findIndex(t => t.id === txId);
+          if (idx === -1) return;
+          const tx = state.creditCardTransactions[idx];
+          const cc = state.creditCards.find(c => c.id === tx.cardId);
+
+          if (cc) {
+            let delta = Number(tx.amount) || 0;
+            if (cc.currency !== tx.currency) {
+              delta = cc.currency === 'USD' ? toUSD(delta, 'VES') : toVES(delta, 'USD');
+            }
+            if (tx.type === 'charge') {
+              cc.usedBalance = Number(Math.max(0, (Number(cc.usedBalance) || 0) - delta).toFixed(2));
+            } else {
+              cc.usedBalance = Number(((Number(cc.usedBalance) || 0) + delta).toFixed(2));
+            }
+          }
+
+          state.creditCardTransactions.splice(idx, 1);
+          persistState();
+          renderAll();
+          showToast('Movimiento de tarjeta eliminado y saldo revertido.', 'info');
+        }
+      );
+    }
+
+    // ==================== CALCULADORA + CONVERSOR BCV ====================
+    let calcCurrent = '0';
+    let calcPrevious = '';
+    let calcOperator = null;
+    let calcResetNext = false;
+
+    function toggleCalculator() {
+      const panel = document.getElementById('calculator-panel');
+      panel.classList.toggle('hidden');
+      panel.classList.toggle('flex');
+      updateCalcUI();
+      lucide.createIcons();
+    }
+
+    function calcInput(digit) {
+      if (calcResetNext) {
+        calcCurrent = digit === '.' ? '0.' : digit;
+        calcResetNext = false;
+      } else {
+        if (digit === '.' && calcCurrent.includes('.')) return;
+        calcCurrent = calcCurrent === '0' && digit !== '.' ? digit : calcCurrent + digit;
+      }
+      updateCalcUI();
+    }
+
+    function calcOp(op) {
+      if (calcOperator !== null && !calcResetNext) {
+        calcEquals();
+      }
+      calcPrevious = calcCurrent;
+      calcOperator = op;
+      calcResetNext = true;
+      updateCalcUI();
+    }
+
+    function calcPercent() {
+      const val = parseFloat(calcCurrent) || 0;
+      calcCurrent = String(Number((val / 100).toFixed(6)));
+      updateCalcUI();
+    }
+
+    function calcEquals() {
+      if (calcOperator === null || calcPrevious === '') return;
+      const a = parseFloat(calcPrevious);
+      const b = parseFloat(calcCurrent);
+      let res = 0;
+
+      if (calcOperator === '+') res = a + b;
+      else if (calcOperator === '-') res = a - b;
+      else if (calcOperator === '*') res = a * b;
+      else if (calcOperator === '/') res = b === 0 ? 0 : a / b;
+
+      calcCurrent = String(Number(res.toFixed(4)));
+      calcPrevious = '';
+      calcOperator = null;
+      calcResetNext = true;
+      updateCalcUI();
+    }
+
+    function calcClear() {
+      calcCurrent = '0';
+      calcPrevious = '';
+      calcOperator = null;
+      calcResetNext = false;
+      updateCalcUI();
+    }
+
+    function calcBackspace() {
+      if (calcResetNext) return;
+      calcCurrent = calcCurrent.length > 1 ? calcCurrent.slice(0, -1) : '0';
+      updateCalcUI();
+    }
+
+    function updateCalcUI() {
+      document.getElementById('calc-display').textContent = calcCurrent;
+      const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+      document.getElementById('calc-history').textContent = calcOperator
+        ? `${calcPrevious} ${opSymbols[calcOperator] || calcOperator}`
+        : '';
+      updateCalcConversions();
+    }
+
+    function updateCalcConversions() {
+      const val = parseFloat(calcCurrent) || 0;
+      document.getElementById('calc-to-ves').textContent = formatVES(val * state.bcvRate);
+      document.getElementById('calc-to-usd').textContent = formatUSD(val / state.bcvRate);
+    }
+
+    function copyCalcResult() {
+      const tempInput = document.createElement('input');
+      tempInput.value = calcCurrent;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`Resultado (${calcCurrent}) copiado`, 'success');
+    }
+
+    function useCalcInTransaction() {
+      const val = Math.abs(parseFloat(calcCurrent)) || 0;
+      toggleCalculator();
+      switchAppTab('banks');
+      openTransactionModal('expense', val > 0 ? Number(val.toFixed(2)) : null);
+    }
+
+    function useCalcInUsdVault() {
+      const val = Math.abs(parseFloat(calcCurrent)) || 0;
+      toggleCalculator();
+      switchAppTab('usd');
+      openUsdModal('income', val > 0 ? Number(val.toFixed(2)) : null);
+    }
+
+    function useCalcInCreditCard() {
+      const val = Math.abs(parseFloat(calcCurrent)) || 0;
+      toggleCalculator();
+      switchAppTab('cards');
+      openCcTxModal('charge', val > 0 ? Number(val.toFixed(2)) : null);
+    }
+
+    // ==================== RESPALDO, TEMA Y UTILIDADES ====================
+    function exportData() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `claridad-finanzas-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON descargado', 'success');
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && Array.isArray(imported.accounts) && Array.isArray(imported.transactions)) {
+            if (!Array.isArray(imported.usdTransactions)) imported.usdTransactions = [];
+            if (!Array.isArray(imported.creditCards)) imported.creditCards = [];
+            if (!Array.isArray(imported.creditCardTransactions)) imported.creditCardTransactions = [];
+            state = imported;
+            persistState();
+            applySavedTheme();
+            renderAll();
+            showToast('Datos importados correctamente', 'success');
+          } else {
+            throw new Error('Formato inválido');
+          }
+        } catch (err) {
+          showToast('El archivo seleccionado no es un respaldo válido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function openResetModal() {
+      openConfirm(
+        'Reiniciar datos de ejemplo',
+        'Esto reemplazará tus cuentas bancarias, apartado en dólares y tarjetas de crédito con los datos iniciales de demostración.',
+        () => {
+          state = getDefaultState();
+          persistState();
+          renderAll();
+          fetchBcvRate(false);
+          showToast('Datos reiniciados al estado de ejemplo', 'info');
+        }
+      );
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        state.theme = 'light';
+      } else {
+        html.classList.add('dark');
+        state.theme = 'dark';
+      }
+      persistState();
+    }
+
+    function applySavedTheme() {
+      if (state.theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function openModal(id) {
+      closeFabMenu();
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const btn = document.getElementById('confirm-action-btn');
+      btn.onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        info: 'bg-stone-900 text-white border-stone-700'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-xs font-semibold flex items-center justify-between gap-3 sheet-enter ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-1');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const calcPanel = document.getElementById('calculator-panel');
+      if (calcPanel.classList.contains('hidden')) return;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+      if (e.key >= '0' && e.key <= '9') calcInput(e.key);
+      else if (e.key === '.') calcInput('.');
+      else if (['+', '-', '*', '/'].includes(e.key)) { e.preventDefault(); calcOp(e.key); }
+      else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); calcEquals(); }
+      else if (e.key === 'Backspace') calcBackspace();
+      else if (e.key === 'Escape') toggleCalculator();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applySavedTheme();
+      renderAll();
+      fetchBcvRate(false);
+    });
+  </script>
+</body>
+</html>
